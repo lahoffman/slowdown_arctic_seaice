@@ -89,7 +89,9 @@ def main():
                 try:
                     rel = xm.attribute(logits, x_tr, m, background=background)
                 except Exception as e:                       # one method failing must not kill the run
-                    print(f"  {m:22s} FAILED: {e}"); continue
+                    print(f"  {m:22s} FAILED: {str(e)[:300]}"); continue
+                if rel.ndim != 3:
+                    print(f"  {m:22s} FAILED: relevance has shape {rel.shape}, expected (samples, lat, lon)"); continue
                 comps[m] = dict(tp=xm.composite(rel, tp), pos=xm.composite(rel, pos),
                                 share=xm.region_share(xm.composite(rel, tp, normalise=False), lat, lon, ocean=ocean))
                 print(f"  {m:22s} done; Arctic share of |R| over TP {comps[m]['share']['arctic']:.2f}", flush=True)

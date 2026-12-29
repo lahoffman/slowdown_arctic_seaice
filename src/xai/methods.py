@@ -54,7 +54,8 @@ def attribute(model_logits, x, method: str, chunk: int = 100, background=None, *
             sv = sv[0] if isinstance(sv, list) else sv                 # first output / first input
             if isinstance(sv, list):
                 sv = sv[0]
-            out.append(np.asarray(sv)[..., 0] if np.asarray(sv).ndim == 4 else np.asarray(sv))
+            sv = np.asarray(sv)
+            out.append(sv.reshape(sv.shape[:3]) if sv.size == int(np.prod(sv.shape[:3])) else sv)   # drop trailing size-1 axes
         return np.concatenate(out)
     import innvestigate
     name = METHODS[method]
