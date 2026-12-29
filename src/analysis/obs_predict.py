@@ -69,7 +69,7 @@ def observed_scalars(years: np.ndarray, forced_method: str, nsidc_events_file: P
     else:
         out = {"sie_anom": oi.observed_sie_anomaly(nsidc_events_file, years, forced_method, metrics_dir)}
     out["ipo"] = _index_series(ipo_file, "ipo", years, index_t0)    # "ipo" is the unfiltered index in the observation files
-    out["nino34"] = _index_series(nino34_file, "nino34_unsmoothed", years, index_t0)   # no running mean, as for the model
+    out["nino34"] = _index_series(nino34_file, "nino34", years, index_t0)
     return out
 
 

@@ -116,11 +116,12 @@ def load_climate_indices_jja(indices_dir: Path, start_year: int, end_year: int
                              ) -> Dict[str, np.ndarray]:
     """JJA-mean Niño3.4, IPO, Arctic SST and AMO indices, each (nens, nyear).
 
-    No index is filtered or smoothed: a two-sided filter or centered running mean contains later months.
+    The IPO is the unfiltered index: the low-pass filtered one is two-sided, so it contains later years.
+    Niño 3.4 and Arctic SST keep the centered 5-month mean, which reaches October of the input year only.
     """
-    specs = [("nino34", "cesm2le_nino34_index.nc",     "nino34_unsmoothed"),
+    specs = [("nino34", "cesm2le_nino34_index.nc",     "nino34_months"),
              ("ipo",    "cesm2le_ipo_index.nc",        "ipo_unfiltered"),
-             ("arctic", "cesm2le_arctic_sst_index.nc", "arctic_sst_unsmoothed"),
+             ("arctic", "cesm2le_arctic_sst_index.nc", "arctic_sst_months"),
              ("amo",    "cesm2le_amo_index.nc",        "amo_months")]
     out = {}
     for key, fname, var in specs:
