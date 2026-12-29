@@ -18,8 +18,8 @@ def plot_interannual(member_r: dict, running: dict, run_years, lag_r2: dict, off
     """
     fig = plt.figure(figsize=(15, 10))
     gs = fig.add_gridspec(2, 3, height_ratios=[1, 1.1])
-    cols = {"nino34": st.C_ORIG, "ipo": st.C_SMBB, "arctic": st.C_CMIP6}
-    names = {"nino34": "Niño 3.4", "ipo": "IPO", "arctic": "Arctic SST"}
+    cols = {"nino34": st.C_ORIG, "ipo": st.C_SMBB, "arctic": st.C_CMIP6, "amo": st.C_MEMBER}
+    names = {"nino34": "Niño 3.4", "ipo": "IPO", "arctic": "Arctic SST", "amo": "AMO"}
 
     ax = fig.add_subplot(gs[0, 0])
     for k, r in member_r.items():
