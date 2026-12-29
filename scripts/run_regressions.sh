@@ -10,6 +10,7 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 : "${SLOWDOWN_DATA_ROOT:?set SLOWDOWN_DATA_ROOT first}"
 export OMP_NUM_THREADS="${OMP_NUM_THREADS:-4}"
+export PYTHONUNBUFFERED=1          # show progress lines as they are printed
 D=$SLOWDOWN_DATA_ROOT/cesm2le/slowdowns
 LBL=$D/cesm2le_sie_slowdown_relative_SEP_w10_s1_group_1990-2100.nc          # window starts in the input year
 LBL1=$D/cesm2le_sie_slowdown_relative_SEP_w10_s1_group_off1_1990-2100.nc    # window starts one year later
@@ -17,9 +18,11 @@ LBL1=$D/cesm2le_sie_slowdown_relative_SEP_w10_s1_group_off1_1990-2100.nc    # wi
 step() { echo; echo "######## $(date '+%H:%M')  $1"; shift; "$@" || echo "!!!!!!!! FAILED: $*"; }
 
 # ---- the indices (model, then observed Niño 3.4 for both SST products) ----
+if [ "${SKIP_INDICES:-0}" != 1 ]; then                 # SKIP_INDICES=1 goes straight to the regressions
 step "indices, CESM2-LE"            python scripts/02_cesm2le_climate_indices.py --index nino34 ipo arctic_sst amo
 step "indices, observed (ERSST)"    python scripts/02_ersst_climate_indices.py --index nino34
 step "indices, observed (OISST)"    python scripts/02_ersst_climate_indices.py --index nino34 --product oisst
+fi
 
 # ---- experiments 6 and 10: table of logistic scores beside each finished network run ----
 for T in rel_base rel_openwater rel_lag1 off1 off1_aux off1_pacific; do
