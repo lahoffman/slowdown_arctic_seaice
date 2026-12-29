@@ -11,7 +11,7 @@ Run first (minutes, CPU):
     L=$SLOWDOWN_DATA_ROOT/cesm2le/slowdowns/cesm2le_sie_slowdown_relative_SEP_w${w}_s1_group_off1_1990-2100.nc
     for v in slowdown riles; do
       python scripts/07_baselines.py --labels-file $L --label-var $v --demean group --start-year 1990 --end-year 2029 \
-             --tag ${v/slowdown/slow}_w${w}_off1 --no-cnn --no-fig
+             --tag $([ $v = riles ] && echo rile || echo slow)_w${w}_off1 --no-cnn --no-fig
     done
   done
 Then:  python scripts/09_rile_compare.py --windows 3 5 10
