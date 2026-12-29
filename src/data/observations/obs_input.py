@@ -21,7 +21,7 @@ import xarray as xr
 
 from src.data.observations.ersst.test_cnn import (
     _correct_forced_pixelwise, apply_land_ocean_mask, compute_jja_mean, remove_linear_trend)
-from src.data.observations.ersst.climate_indices import _correct_forced_mean_and_trend, _detrend_linear
+from src.data.observations.ersst.climate_indices import _correct_forced_mean_and_trend, _detrend_linear, _fit_linear_trend
 from src.data.cesm2le.forced import load_ensmean_jja_sst, load_groupmean_jja_sst
 from src.data.cesm2le.slowdowns import load_sie_monthly_files
 
@@ -100,7 +100,7 @@ def observed_sie_anomaly(nsidc_events_file: Path, years: np.ndarray, method: str
         raise ValueError(f"NSIDC SIE covers {obs_years[0]}–{obs_years[-1]}, need {years[0]}–{years[-1]}")
     sie = obs_sie[idx]
     if method == "linear":
-        return _detrend_linear(sie)
+        return sie - _fit_linear_trend(sie, np.arange(sie.size, dtype=float))    # fit skips missing years (a plain fit turns the whole series to NaN)
     model_sie, model_years = load_sie_monthly_files(str(cesm_metrics_dir), month, variable="sie",
                                                     start_year=1990, end_year=2100)
     sl = GROUP_SLICES[method.split("_", 1)[1]] if method.startswith("group_") else slice(0, 100)

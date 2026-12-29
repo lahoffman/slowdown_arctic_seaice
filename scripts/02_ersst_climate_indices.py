@@ -37,6 +37,8 @@ from src.data.observations.ersst.climate_indices import (
     compute_enso_cp_tp_indices,
     compute_ipo_index,
     compute_arctic_sst_index,
+    compute_amo_index,
+    save_amo,
     load_grid_latlon,
     save_nino34,
     save_enso_cp_tp,
@@ -45,7 +47,7 @@ from src.data.observations.ersst.climate_indices import (
 )
 from src.data.observations.ersst.download import load_ersst
 
-ALL_INDICES = ['nino34', 'enso_cptp', 'ipo', 'arctic_sst']
+ALL_INDICES = ['nino34', 'enso_cptp', 'ipo', 'arctic_sst', 'amo']
 DATES = None
 PRODUCT = {'name': 'ersst', 'prefix': 'ersstv5', 'file': paths.ERSST_REGRIDDED, 'dir': paths.ERSST_DIR}
 
@@ -134,6 +136,14 @@ def compute_arctic(sst_obs, lat, lon, years, dates) -> None:
     save_arctic_sst(arctic_sst, labels, dates_aligned, output_file)
 
 
+def compute_amo(sst_obs, lat, lon, years) -> None:
+    """Compute AMO index and save."""
+    print('\nComputing AMO index ...')
+    amo, amo_raw, natl, glob = compute_amo_index(sst_obs, lat, lon, years)
+    output_file = str(_indices_dir() / f"{PRODUCT['prefix']}_amo_index.nc")
+    save_amo(amo, amo_raw, natl, glob, output_file); _stamp(output_file, DATES)
+
+
 # ---------------------------------------------------------------------------
 # CLI
 # ---------------------------------------------------------------------------
@@ -211,6 +221,9 @@ def main() -> None:
 
     if 'arctic_sst' in indices:
         compute_arctic(sst, lat, lon, years, dates)
+
+    if 'amo' in indices:
+        compute_amo(sst, lat, lon, years)
 
     print('\n' + '=' * 70)
     print('Pipeline complete!')

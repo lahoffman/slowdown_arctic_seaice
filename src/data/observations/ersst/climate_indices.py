@@ -560,6 +560,42 @@ def compute_ipo_index(
 # ─────────────────────────────────────────────────────────────────────────────
 
 
+def compute_amo_index(
+    sst_obs: np.ndarray,
+    lat: np.ndarray,
+    lon: np.ndarray,
+    years: np.ndarray,
+    baseline: Tuple[int, int] = (1990, 2020),
+) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """
+    Observed Atlantic Multidecadal Oscillation index (Trenberth and Shea 2006), unsmoothed.
+
+    North Atlantic mean SST (0-60N, 80W-0) minus the global mean (60S-60N), ocean cells only,
+    as monthly anomalies from the baseline climatology. sst_obs is (ntime, nlat, nlon).
+
+    Returns
+    -------
+    amo : (ntime,), divided by its baseline standard deviation.
+    amo_raw, north_atlantic, global_mean : (ntime,), in SST units.
+    """
+    sst = np.ma.filled(np.ma.asarray(sst_obs, dtype=float), np.nan)
+    month_idx = np.arange(sst.shape[0]) % 12
+    mask_base = (years >= baseline[0]) & (years <= baseline[1])
+    clim = np.stack([np.nanmean(sst[mask_base & (month_idx == m)], axis=0) for m in range(12)])
+    anom = sst - clim[month_idx]
+    ocean = np.isfinite(anom).all(axis=0)                 # cells with data in every month
+
+    def box_mean(latmin, latmax, lonmin, lonmax):
+        box = ocean & (lat >= latmin) & (lat <= latmax) & (lon >= lonmin) & (lon <= lonmax)
+        w = np.where(box, np.cos(np.deg2rad(lat)), 0.0)
+        return np.nansum(anom * w[None], axis=(1, 2)) / w.sum()
+
+    natl = box_mean(0, 60, 280, 360)
+    glob = box_mean(-60, 60, 0, 360)
+    amo_raw = natl - glob
+    return _normalize_by_baseline_std(amo_raw, years, baseline), amo_raw, natl, glob
+
+
 def _arctic_phase_labels(
     index_ts: np.ndarray,
     threshold: float = 1.0,
@@ -819,6 +855,23 @@ def save_ipo(
     encoding = {v: {"zlib": True, "complevel": 4} for v in ds.data_vars}
     ds.to_netcdf(output_file, encoding=encoding)
     print(f"✓ Saved IPO to: {output_file}")
+
+
+def save_amo(amo, amo_raw, north_atlantic, global_mean, output_file: str) -> None:
+    """Save the observed AMO index and its two parts, each (ntime,), to NetCDF."""
+    Path(output_file).parent.mkdir(parents=True, exist_ok=True)
+    ds = xr.Dataset(
+        {"amo": (("nt",), amo), "amo_raw": (("nt",), amo_raw),
+         "north_atlantic": (("nt",), north_atlantic), "global_mean": (("nt",), global_mean)},
+        coords={"nt": np.arange(len(amo))},
+    )
+    ds.attrs['description'] = (
+        'Observed AMO index (Trenberth and Shea 2006): North Atlantic mean SST (0-60N, 80W-0) minus the '
+        'global mean (60S-60N), monthly, unsmoothed. amo is divided by its baseline standard deviation.'
+    )
+    encoding = {v: {"zlib": True, "complevel": 4} for v in ds.data_vars}
+    ds.to_netcdf(output_file, encoding=encoding)
+    print(f"✓ Saved AMO to: {output_file}")
 
 
 def save_arctic_sst(

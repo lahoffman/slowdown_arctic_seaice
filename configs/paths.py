@@ -98,6 +98,7 @@ ERSST_REGRIDDED    = ERSST_DIR / 'sst_regrid_cesm2le.nc'
 ERSST_NINO34       = ERSST_DIR / 'ersstv5_nino34_index.nc'
 ERSST_ENSO_CPTP    = ERSST_DIR / 'ersstv5_enso_cptp_indices.nc'
 ERSST_IPO          = ERSST_DIR / 'ersstv5_ipo_index.nc'
+ERSST_AMO          = ERSST_DIR / 'ersstv5_amo_index.nc'
 ERSST_ARCTIC_SST   = ERSST_DIR / 'ersstv5_arctic_sst_index.nc'
 ERSST_TESTING      = ERSST_DIR / 'ersstv5_testing_forced_ensmean.nc'
 
@@ -118,6 +119,7 @@ OISST_REGRIDDED = OISST_DIR / 'sst_regrid_cesm2le.nc'
 OISST_ARCTIC_SST = OISST_DIR / 'oisst_arctic_sst_index.nc'
 OISST_NINO34 = OISST_DIR / 'oisst_nino34_index.nc'          # 02_ersst_climate_indices.py --product oisst
 OISST_IPO = OISST_DIR / 'oisst_ipo_index.nc'
+OISST_AMO = OISST_DIR / 'oisst_amo_index.nc'
 OBS_INDEX_FILES = {'ersst': (ERSST_IPO, ERSST_NINO34), 'oisst': (OISST_IPO, OISST_NINO34)}
 
 
