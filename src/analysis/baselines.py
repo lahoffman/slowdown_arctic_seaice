@@ -42,6 +42,7 @@ BASELINE_FEATURES: Dict[str, List[str]] = {
     "logit_arctic_sst":     ["arctic"],
     "logit_nino34":         ["nino34"],
     "logit_ipo":            ["ipo"],
+    "logit_amo":            ["amo"],
     # index combinations (no ice state)
     "logit_pacific":        ["nino34", "ipo"],
     "logit_indices":        ["arctic", "nino34", "ipo"],
@@ -49,6 +50,7 @@ BASELINE_FEATURES: Dict[str, List[str]] = {
     "logit_sie_arctic":     ["sie_anom", "arctic"],
     "logit_sie_nino34":     ["sie_anom", "nino34"],
     "logit_sie_ipo":        ["sie_anom", "ipo"],
+    "logit_sie_amo":        ["sie_anom", "amo"],
     "logit_sie_pacific":    ["sie_anom", "nino34", "ipo"],
     "logit_sie_year":       ["sie_anom", "yearclim"],
     "logit_all_scalars":    ["sie_anom", "arctic", "nino34", "ipo", "yearclim"],
@@ -112,13 +114,14 @@ def load_siv_anomaly(metrics_dir: Path, years: np.ndarray, month: str = "SEP", d
 
 def load_climate_indices_jja(indices_dir: Path, start_year: int, end_year: int
                              ) -> Dict[str, np.ndarray]:
-    """JJA-mean Niño3.4, IPO and Arctic SST indices, each (nens, nyear).
+    """JJA-mean Niño3.4, IPO, Arctic SST and AMO indices, each (nens, nyear).
 
     The IPO is the unfiltered index: the low-pass filtered one is two-sided, so it contains later years.
     """
     specs = [("nino34", "cesm2le_nino34_index.nc",     "nino34_months"),
              ("ipo",    "cesm2le_ipo_index.nc",        "ipo_unfiltered"),
-             ("arctic", "cesm2le_arctic_sst_index.nc", "arctic_sst_months")]
+             ("arctic", "cesm2le_arctic_sst_index.nc", "arctic_sst_months"),
+             ("amo",    "cesm2le_amo_index.nc",        "amo_months")]
     out = {}
     for key, fname, var in specs:
         fpath = indices_dir / fname

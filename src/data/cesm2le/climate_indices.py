@@ -1018,6 +1018,67 @@ def compute_arctic_sst_index(
 
 
 # ─────────────────────────────────────────────────────────────────────────────
+# AMO index
+# ─────────────────────────────────────────────────────────────────────────────
+
+def _ocean_box_mean(sst, lat, lon, ocean, latmin, latmax, lonmin, lonmax):
+    """cos(lat)-weighted mean over the ocean cells of a lat/lon box; sst is (nens, nyears, nlat, nlon)."""
+    box = ocean & (lat >= latmin) & (lat <= latmax) & (lon >= lonmin) & (lon <= lonmax)
+    w = np.where(box, np.cos(np.deg2rad(lat)), 0.0).astype(np.float32)
+    return np.nansum(sst * w[None, None], axis=(2, 3)) / w.sum()
+
+
+def compute_amo_index(
+    sst_dir: str,
+    lat: np.ndarray,
+    lon: np.ndarray,
+    years: np.ndarray,
+    baseline: Tuple[int, int] = (1990, 2020),
+    remove_forced: bool = True,
+    member_groups: List[str] = ['first50', 'last50'],
+    verbose: bool = True,
+) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """
+    Atlantic Multidecadal Oscillation index (Trenberth and Shea 2006), unsmoothed.
+
+    North Atlantic mean SST (0-60N, 80W-0) minus the global mean (60S-60N), ocean cells only,
+    as monthly anomalies. No smoothing, so no value contains later months.
+
+    Returns
+    -------
+    amo : (nens, nyear, 12), divided by each member's baseline standard deviation.
+    amo_raw, north_atlantic, global_mean : (nens, nyear, 12), in SST units.
+    """
+    sst_dir = Path(sst_dir)
+    nyear = len(years)
+    natl, glob, ocean = [], [], None
+
+    for m_label in MONTH_LABELS:
+        if verbose:
+            print(f'  AMO: processing {m_label} ...', end='\r')
+        sst_m = _load_month_sst_all_members(sst_dir, m_label, member_groups)
+        if ocean is None:      # ocean cells: finite, not a fill value, not constant zero
+            one = sst_m[0]
+            ocean = np.isfinite(one).all(axis=0) & (np.abs(one) < 1e10).all(axis=0) & (one != 0).any(axis=0)
+        sst_int = _remove_forced_signal(sst_m) if remove_forced else sst_m
+        na = _ocean_box_mean(sst_int, lat, lon, ocean, 0, 60, 280, 360)
+        gl = _ocean_box_mean(sst_int, lat, lon, ocean, -60, 60, 0, 360)
+        natl.append(_monthly_anoms_ensemble(na, years, baseline=baseline))
+        glob.append(_monthly_anoms_ensemble(gl, years, baseline=baseline))
+    if verbose:
+        print('  AMO: all months done.           ')
+
+    natl = np.array(natl).transpose(1, 2, 0)      # (12, nens, nyear) -> (nens, nyear, 12)
+    glob = np.array(glob).transpose(1, 2, 0)
+    amo_raw = natl - glob
+    nens = amo_raw.shape[0]
+    amo = _normalize_by_baseline_std_ensemble(
+        amo_raw.reshape(nens, nyear * 12), np.repeat(years, 12), baseline=baseline
+    ).reshape(nens, nyear, 12)
+    return amo, amo_raw, natl, glob
+
+
+# ─────────────────────────────────────────────────────────────────────────────
 # Save helpers
 # ─────────────────────────────────────────────────────────────────────────────
 
@@ -1228,6 +1289,26 @@ def save_arctic_sst(
     encoding = {v: {"zlib": True, "complevel": 4} for v in ds.data_vars}
     ds.to_netcdf(output_file, format='NETCDF4', encoding=encoding)
     print(f"✓ Saved Arctic SST to: {output_file}")
+
+
+def save_amo(amo, amo_raw, north_atlantic, global_mean, years, output_file) -> None:
+    """Save the CESM2-LE AMO index and its two parts, each (nens, nyear, 12), to NetCDF."""
+    Path(output_file).parent.mkdir(parents=True, exist_ok=True)
+    nens, nyear, nmon = amo.shape
+    dims = ("nens", "nyr", "nm")
+    ds = xr.Dataset(
+        {"amo_months": (dims, amo), "amo_raw": (dims, amo_raw),
+         "north_atlantic": (dims, north_atlantic), "global_mean": (dims, global_mean)},
+        coords={"nens": np.arange(nens), "nyr": years, "nm": np.arange(nmon)},
+    )
+    ds.attrs['description'] = (
+        'CESM2-LE AMO index (Trenberth and Shea 2006): North Atlantic mean SST (0-60N, 80W-0) minus the '
+        'global mean (60S-60N), internal variability, monthly, unsmoothed. amo_months is divided by each '
+        "member's baseline standard deviation; the other variables are in SST units."
+    )
+    encoding = {v: {"zlib": True, "complevel": 4} for v in ds.data_vars}
+    ds.to_netcdf(output_file, format='NETCDF4', encoding=encoding)
+    print(f"✓ Saved AMO to: {output_file}")
 
 
 def save_arctic_sst_forced_em(

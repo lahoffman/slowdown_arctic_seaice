@@ -20,6 +20,7 @@ INDEX_SETS: Dict[str, Sequence[str]] = {
     "arctic":  ("arctic",),
     "nino34":  ("nino34",),
     "ipo":     ("ipo",),
+    "amo":     ("amo",),
     "pacific": ("nino34", "ipo"),
     "indices": ("arctic", "nino34", "ipo"),
 }
@@ -53,7 +54,7 @@ def residual_skill(trend_anom: np.ndarray, sie_anom: np.ndarray, idx_onset: Dict
     for onset-year and concurrent (decade-mean) indices. Returns Dataset(stage/set, timing, split).
     ``extra_state`` (e.g. {'siv_anom': …}) adds scalars to the stage-1 state alongside SIE.
     """
-    sets = list(INDEX_SETS)
+    sets = [s for s in INDEX_SETS if all(f in idx_onset for f in INDEX_SETS[s])]   # skip sets whose index file is missing
     extra_state = extra_state or {}
     r2_stage1 = np.full(n_splits, np.nan)
     r2_resid = np.full((2, len(sets), n_splits), np.nan)          # timing, set, split

@@ -9,6 +9,7 @@ Indices computed
 - Niño3.4      — standard ENSO index (5S–5N, 170W–120W)
 - ENSO CP/TP   — Niño3, Niño4, cold-tongue (N_CT), warm-pool (N_WP)
 - IPO          — Interdecadal Pacific Oscillation (Henley et al. 2015)
+- AMO          — Atlantic Multidecadal Oscillation (Trenberth and Shea 2006), unsmoothed
 
 Requires
 --------
@@ -20,12 +21,14 @@ Outputs (one file per index)
     DATA_ROOT/cesm2le/climate_indices/cesm2le_nino34_index.nc
     DATA_ROOT/cesm2le/climate_indices/cesm2le_enso_cptp_indices.nc
     DATA_ROOT/cesm2le/climate_indices/cesm2le_ipo_index.nc
+    DATA_ROOT/cesm2le/climate_indices/cesm2le_amo_index.nc
 
 Usage
 -----
     python scripts/02_cesm2le_climate_indices.py
     python scripts/02_cesm2le_climate_indices.py --index nino34
     python scripts/02_cesm2le_climate_indices.py --index ipo enso_cptp
+    python scripts/02_cesm2le_climate_indices.py --index amo
 
 Author: Lauren Hoffman
 Email:  lhoffma2@ucsc.edu
@@ -47,6 +50,8 @@ from src.data.cesm2le.climate_indices import (
     compute_ipo_index,
     compute_arctic_sst_index,
     compute_arctic_sst_forced_em,
+    compute_amo_index,
+    save_amo,
     save_nino34,
     save_enso_cp_tp,
     save_ipo,
@@ -54,7 +59,7 @@ from src.data.cesm2le.climate_indices import (
     save_arctic_sst_forced_em,
 )
 
-ALL_INDICES = ['nino34', 'enso_cptp', 'ipo', 'arctic_sst']
+ALL_INDICES = ['nino34', 'enso_cptp', 'ipo', 'arctic_sst', 'amo']
 
 
 def _sst_monthly_dir() -> Path:
@@ -132,6 +137,13 @@ def compute_arctic_forced_em(sst_dir, lat, lon, years) -> None:
     output_file = str(_indices_dir() / 'cesm2le_arctic_sst_forced_em.nc')
     save_arctic_sst_forced_em(arctic_sst_forced_em_flat, years, output_file)
 
+def compute_amo(sst_dir, lat, lon, years) -> None:
+    """Compute AMO index and save."""
+    print('\nComputing AMO index ...')
+    amo, amo_raw, natl, glob = compute_amo_index(sst_dir, lat, lon, years)
+    save_amo(amo, amo_raw, natl, glob, years, str(_indices_dir() / 'cesm2le_amo_index.nc'))
+
+
 # ---------------------------------------------------------------------------
 # CLI
 # ---------------------------------------------------------------------------
@@ -200,6 +212,9 @@ def main() -> None:
     if 'arctic_sst' in indices:
         compute_arctic_forced_em(_sst_monthly_dir(), lat, lon, years)
         compute_arctic(_sst_monthly_dir(), lat, lon, years)
+
+    if 'amo' in indices:
+        compute_amo(_sst_monthly_dir(), lat, lon, years)
 
     print('\n' + '=' * 70)
     print('Pipeline complete!')
