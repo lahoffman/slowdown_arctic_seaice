@@ -30,11 +30,11 @@ sys.path.insert(0, str(PROJECT_ROOT))
 
 from configs import paths
 
-MODELS = ["logit_sie_anom", "logit_siv", "logit_sie_siv", "logit_arctic_sst", "logit_nino34", "logit_ipo",
-          "logit_pacific", "logit_indices", "logit_sie_ipo", "logit_sie_pacific", "logit_all_scalars"]
+MODELS = ["logit_sie_anom", "logit_siv", "logit_sie_siv", "logit_arctic_sst", "logit_nino34", "logit_ipo", "logit_amo",
+          "logit_pacific", "logit_indices", "logit_sie_ipo", "logit_sie_amo", "logit_sie_pacific", "logit_all_scalars"]
 NAMES = {"logit_sie_anom": "SIE", "logit_siv": "volume", "logit_sie_siv": "SIE + volume", "logit_arctic_sst": "Arctic SST",
-         "logit_nino34": "Niño 3.4", "logit_ipo": "IPO", "logit_pacific": "Niño 3.4 + IPO", "logit_indices": "3 indices",
-         "logit_sie_ipo": "SIE + IPO", "logit_sie_pacific": "SIE + Pacific", "logit_all_scalars": "all scalars"}
+         "logit_nino34": "Niño 3.4", "logit_ipo": "IPO", "logit_amo": "AMO", "logit_pacific": "Niño 3.4 + IPO", "logit_indices": "3 indices",
+         "logit_sie_ipo": "SIE + IPO", "logit_sie_amo": "SIE + AMO", "logit_sie_pacific": "SIE + Pacific", "logit_all_scalars": "all scalars"}
 
 
 def main():

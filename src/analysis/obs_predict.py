@@ -160,7 +160,8 @@ def cnn_vote_fraction(pred_dir: Path, years: np.ndarray, threshold: float = 0.5)
     for f in files:
         with xr.open_dataset(f) as ds:
             probs.append(ds["y_prob"].values); yrs = ds["year"].values.astype(int) if "year" in ds.coords else yrs
-    frac = (np.array(probs) >= threshold).mean(0)
+    probs = np.array(probs)
+    frac = np.where(np.isnan(probs).all(0), np.nan, (probs >= threshold).mean(0))    # blank, not zero, where no network has a prediction
     if yrs is None or yrs.size != frac.size:
         return frac if frac.size == years.size else None
     return pd.Series(frac, index=yrs).reindex(years).values
