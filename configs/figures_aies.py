@@ -8,6 +8,13 @@ One entry per file that main.tex / supplement.tex includes (the key is the filen
   diagnostic  : copy results/figures/diagnostics/<src> (written by a 09_*/10_*/05b script) to the key.
 ``needs`` names the run that must exist first (for the status table only).
 
+Run names in the file names follow {model}_{inputs}_{outputs}_{delta-t}_{other} (docs/PAPER_PLAN_2DAY.md).
+The --tag values and ``src`` names below are the old tags, which the results folders still use:
+  rel_base → cnn_sstmap_slowdown_dt0            off1         → cnn_sstmap_slowdown_dt1
+  rel_aux  → cnn_sstmap-sie_slowdown_dt0_sie-frozen   off1_aux     → cnn_sstmap-sie_slowdown_dt1
+  rel_lag1 → cnn_sstmap_slowdown_dt1_input-year-before  off1_pacific → cnn_sstmap-sie_slowdown_dt1_south-of-50N
+  rel_openwater → cnn_sstmap_slowdown_dt0_open-water-only   suffix _off1 on other figures → dt1
+
 Edit here, never in sync_figures.sh. scripts/make_figures.py reads this.
 """
 
@@ -25,16 +32,16 @@ MAIN = {
     "fig_learning_curves.pdf": dict(kind="make_figure", ids=["learning_curves"], args=CNN, needs="off1_aux training histories"),
     "fig_S19.pdf":             dict(kind="make_figure", ids=["S19"], args=[], needs="09_obs_forced_removal (done)"),
     "interannual_check.png":         dict(kind="diagnostic", src="interannual_check.png", needs="09_interannual_check (done)"),
-    "residual_analysis_w10_off1.png": dict(kind="diagnostic", src="residual_analysis_w10_off1.png", needs="09_residual_analysis (done)"),
+    "residual_analysis_linear_sie-then-indices_trend_dt1_w10.png": dict(kind="diagnostic", src="residual_analysis_w10_off1.png", needs="09_residual_analysis (done)"),
     "gmt_coupling_check.png":        dict(kind="diagnostic", src="gmt_coupling_check.png", needs="09_gmt_coupling_check"),
     "ohc_lb22_test.png":             dict(kind="diagnostic", src="ohc_lb22_test.png", needs="01_cesm2le_ohc + 09_ohc_lb22_test (run_ohc.sh)"),
     "ohc_sie_ledger_100.png":        dict(kind="diagnostic", src="ohc_sie_ledger_100_JJA.png", needs="09_ohc_ledger --depth 100 (run_ohc.sh)"),
     "ohc_gmt_ledger_100.png":        dict(kind="diagnostic", src="ohc_gmt_ledger_100_annual.png", needs="09_ohc_ledger --target gmt --depth 100 (run_ohc.sh)"),
-    "regression_off1_aux.png":       dict(kind="diagnostic", src="regression_off1_aux.png", needs="04_cesm2le_cnn_regress --tag off1_aux (offset target)"),
-    "xai_compare_off1_aux.png":      dict(kind="diagnostic", src="xai_compare_off1_aux.png", needs="05b --tag off1_aux (after training)"),
+    "regression_cnn_sstmap-sie_trend_dt1.png":       dict(kind="diagnostic", src="regression_off1_aux.png", needs="04_cesm2le_cnn_regress --tag off1_aux (offset target)"),
+    "xai_compare_cnn_sstmap-sie_slowdown_dt1.png":      dict(kind="diagnostic", src="xai_compare_off1_aux.png", needs="05b --tag off1_aux (after training)"),
     "obs_predict_ersst.png":         dict(kind="diagnostic", src="obs_predict_w10_off1_ersst_linear.png", needs="10_obs_baseline_predict (done; CNN votes after postprocess)"),
-    "xai_compare_off1_pacific.png":  dict(kind="diagnostic", src="xai_compare_off1_pacific.png", needs="05b --tag off1_pacific (queue)"),
-    "regression_off1_pacific.png":   dict(kind="diagnostic", src="regression_off1_pacific.png", needs="04 regress --tag off1_pacific (queue)"),
+    "xai_compare_cnn_sstmap-sie_slowdown_dt1_south-of-50N.png":  dict(kind="diagnostic", src="xai_compare_off1_pacific.png", needs="05b --tag off1_pacific (queue)"),
+    "regression_cnn_sstmap-sie_trend_dt1_south-of-50N.png":   dict(kind="diagnostic", src="regression_off1_pacific.png", needs="04 regress --tag off1_pacific (queue)"),
 }
 
 SUPPLEMENT = {
@@ -42,7 +49,7 @@ SUPPLEMENT = {
     "fig_S2.pdf":  dict(kind="make_figure", ids=["S2"], args=OFF1, needs="offset labels"),
     "fig_S3.pdf":  dict(kind="make_figure", ids=["S3"], args=[], needs="02_cesm2le_forced (done)"),
     "fig_S4.pdf":  dict(kind="make_figure", ids=["S4"], args=OFF1, needs="offset labels"),
-    "fig_S5_rel_aux.pdf": dict(kind="make_figure", ids=["S5"], args=["--tag", "rel_aux", "--suffix", "_rel_aux"], needs="rel_aux (done)"),
+    "fig_S5_cnn_sstmap-sie_slowdown_dt0_sie-frozen.pdf": dict(kind="make_figure", ids=["S5"], args=["--tag", "rel_aux", "--suffix", "_rel_aux"], needs="rel_aux (done)"),
     "fig_S6.pdf":  dict(kind="make_figure", ids=["S6"], args=CNN + OFF1, needs="off1_aux predictions"),
     "fig_S7.pdf":  dict(kind="make_figure", ids=["S7"], args=CNN + OFF1, needs="off1_aux predictions"),
     "fig_S8.pdf":  dict(kind="make_figure", ids=["S8"], args=CNN + OFF1, needs="off1_aux metrics"),
@@ -52,15 +59,15 @@ SUPPLEMENT = {
     "fig_S17.pdf": dict(kind="make_figure", ids=["S17"], args=[], needs="09_sensitivity_sweep (offset version pending)"),
     "fig_S18.pdf": dict(kind="make_figure", ids=["S18"], args=[], needs="02_obs_compare_products (done)"),
     "fig_learning_curves.pdf": MAIN["fig_learning_curves.pdf"],
-    "event_stats_off1_aux.png":       dict(kind="diagnostic", src="event_stats_off1_aux.png", needs="09_event_stats --tag off1_aux"),
-    "residual_analysis_w3_off1.png":  dict(kind="diagnostic", src="residual_analysis_w3_off1.png", needs="09_residual_analysis w3 (done)"),
-    "residual_analysis_w5_off1.png":  dict(kind="diagnostic", src="residual_analysis_w5_off1.png", needs="09_residual_analysis w5 (done)"),
+    "event_stats_cnn_sstmap-sie_slowdown_dt1.png":       dict(kind="diagnostic", src="event_stats_off1_aux.png", needs="09_event_stats --tag off1_aux"),
+    "residual_analysis_linear_sie-then-indices_trend_dt1_w3.png":  dict(kind="diagnostic", src="residual_analysis_w3_off1.png", needs="09_residual_analysis w3 (done)"),
+    "residual_analysis_linear_sie-then-indices_trend_dt1_w5.png":  dict(kind="diagnostic", src="residual_analysis_w5_off1.png", needs="09_residual_analysis w5 (done)"),
     "rile_vs_slowdown.png":           dict(kind="diagnostic", src="rile_vs_slowdown.png", needs="09_rile_compare (pending)"),
-    "tail_asymmetry_w10_off1.png":    dict(kind="diagnostic", src="tail_asymmetry_w10_off1.png", needs="09_tail_asymmetry (run_ohc2.sh)"),
+    "tail_asymmetry_dt1_w10.png":    dict(kind="diagnostic", src="tail_asymmetry_w10_off1.png", needs="09_tail_asymmetry (run_ohc2.sh)"),
     "ohc_sie_ledger_100_conc.png":    dict(kind="diagnostic", src="ohc_sie_ledger_100_JJA_conc.png", needs="09_ohc_ledger --concurrent (run_ohc2.sh)"),
     "ohc_sie_ledger_700.png":         dict(kind="diagnostic", src="ohc_sie_ledger_700_JJA.png", needs="09_ohc_ledger --depth 700 (run_ohc2.sh)"),
-    "thickness_SEP_w10_off1.png":     dict(kind="diagnostic", src="thickness_SEP_w10_off1.png", needs="09_thickness_maps (done)"),
-    "xai_compare_rel_aux.png":        dict(kind="diagnostic", src="xai_compare_rel_aux.png", needs="05b --tag rel_aux (rerunning)"),
+    "thickness_SEP_dt1_w10.png":     dict(kind="diagnostic", src="thickness_SEP_w10_off1.png", needs="09_thickness_maps (done)"),
+    "xai_compare_cnn_sstmap-sie_slowdown_dt0_sie-frozen.png":        dict(kind="diagnostic", src="xai_compare_rel_aux.png", needs="05b --tag rel_aux (rerunning)"),
     "obs_predict_oisst.png":          dict(kind="diagnostic", src="obs_predict_w10_off1_oisst_linear.png", needs="10_obs_baseline_predict --product oisst (done)"),
     "obs_predict_ersst_sigmodel.png": dict(kind="diagnostic", src="obs_predict_w10_off1_ersst_linear_sigmodel.png", needs="10_obs_baseline_predict --label-sigma model"),
 }
