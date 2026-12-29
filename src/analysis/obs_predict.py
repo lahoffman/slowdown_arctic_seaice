@@ -61,14 +61,14 @@ def _index_series(f: Path, var: str, years: np.ndarray, t0: Optional[str]) -> np
 
 def observed_scalars(years: np.ndarray, forced_method: str, nsidc_events_file: Path, metrics_dir: Path,
                      ipo_file: Path, nino34_file: Path, index_t0: Optional[str] = ERSST_T0) -> Dict[str, np.ndarray]:
-    """Observed sie_anom (forced removed as in the CNN pipeline), JJA IPO (filtered) and Niño3.4, each (nyear,)."""
+    """Observed sie_anom (forced removed as in the CNN pipeline), JJA IPO (unfiltered, so no later years enter) and Niño3.4, each (nyear,)."""
     if forced_method in ("linear", "quadratic"):         # observation-only reference (NaN-safe)
         oy, osie = _nsidc_series(nsidc_events_file)
         sie = pd.Series(osie, index=oy).reindex(years).values
         out = {"sie_anom": sie - _poly_reference(years, sie, 1 if forced_method == "linear" else 2)}
     else:
         out = {"sie_anom": oi.observed_sie_anomaly(nsidc_events_file, years, forced_method, metrics_dir)}
-    out["ipo"] = _index_series(ipo_file, "ipo_filtered", years, index_t0)
+    out["ipo"] = _index_series(ipo_file, "ipo", years, index_t0)    # "ipo" is the unfiltered index in the observation files
     out["nino34"] = _index_series(nino34_file, "nino34", years, index_t0)
     return out
 

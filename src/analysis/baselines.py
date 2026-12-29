@@ -112,9 +112,12 @@ def load_siv_anomaly(metrics_dir: Path, years: np.ndarray, month: str = "SEP", d
 
 def load_climate_indices_jja(indices_dir: Path, start_year: int, end_year: int
                              ) -> Dict[str, np.ndarray]:
-    """JJA-mean Niño3.4, IPO and Arctic SST indices, each (nens, nyear)."""
+    """JJA-mean Niño3.4, IPO and Arctic SST indices, each (nens, nyear).
+
+    The IPO is the unfiltered index: the low-pass filtered one is two-sided, so it contains later years.
+    """
     specs = [("nino34", "cesm2le_nino34_index.nc",     "nino34_months"),
-             ("ipo",    "cesm2le_ipo_index.nc",        "ipo_filtered"),
+             ("ipo",    "cesm2le_ipo_index.nc",        "ipo_unfiltered"),
              ("arctic", "cesm2le_arctic_sst_index.nc", "arctic_sst_months")]
     out = {}
     for key, fname, var in specs:

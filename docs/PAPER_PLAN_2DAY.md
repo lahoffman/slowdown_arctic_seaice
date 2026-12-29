@@ -62,7 +62,7 @@ The old tag column is what the code, the results folders on profx and the figure
 | 1 | `cnn_sstmap_slowdown_dt0` | `rel_base` | Map | Y/N, 10 yr | CNN | Window t to t+9 | LRP, occlusion | AUROC 0.72. All skill in the Arctic. | Done |
 | 2 | `cnn_sstmap-sie_slowdown_dt0_sie-frozen` | `rel_aux` | Map and SIE | Y/N, 10 yr | CNN | Window t to t+9 | LRP, occlusion | Same as 1. The SIE input was frozen by a training bug. | Flawed. Rerun with the input working. |
 | 3 | `cnn_sstmap_slowdown_dt1_input-year-before` | `rel_lag1` | Map from year t−1 | Y/N, 10 yr | CNN | Window t to t+9 | LRP, occlusion | No skill | Done |
-| 4 | `cnn_sstmap_slowdown_dt0_open-water-only` | `rel_openwater` | Map with ice-covered cells set to zero | Y/N, 10 yr | CNN | Window t to t+9 | LRP, occlusion | Number to pull from the results folder | Done |
+| 4 | `cnn_sstmap_slowdown_dt0_open-water-only` | `rel_openwater` | Map with ice-covered cells set to zero | Y/N, 10 yr | CNN | Window t to t+9 | LRP, occlusion | AUROC 0.69. Row 1 with the full map has 0.72. Logistic on the Arctic SST index alone has 0.69, and on SIE alone 0.77. | Done |
 | 5 | `cnn_sstmap_slowdown_dt0_decade-mean-input` | `rel_concurrent` | Decade-mean map | Y/N, 10 yr | CNN | Input t to t+9, window t to t+9 | Occlusion | Not interpretable. One split only. | Drop |
 | 6 | `logistic_<inputs>_slowdown_dt0`, for example `logistic_sie_slowdown_dt0` | `07_baselines.py`, onset-inclusive | SIE, indices | Y/N, 10 yr | Logistic | Window t to t+9 | None | SIE 0.77. SIE and Pacific 0.80. | Done |
 | 7 | `cnn_sstmap_slowdown_dt1` | `off1` | Map | Y/N, 10 yr | CNN | Window t+1 to t+10 | LRP, occlusion | Queued 16 September | Confirm |
@@ -71,7 +71,7 @@ The old tag column is what the code, the results folders on profx and the figure
 | 10 | `logistic_<inputs>_slowdown_dt1`, for example `logistic_sie-ipo_slowdown_dt1` | `07_baselines.py --tag off1` | SIE, indices | Y/N, 10 yr | Logistic | Window t+1 to t+10 | None | SIE 0.61. Arctic SST 0.60. Niño 3.4 0.57. IPO 0.66. SIE and IPO 0.68. | Done |
 | 11 | `linear_sie_trend_dt0`, then `dt1`, `dt2`. Also `linear_globaltemp_globaltemp-trend_dt0`, then `dt1`, `dt2` | `09_gmt_coupling_check.py` | SIE at t, and global temperature at t for its own trend | Slope, 10 yr | Linear regression | Window starts at t, t+1, t+2 | None | SIE R² 0.276, 0.075, 0.040. Temperature 0.26, 0.03, 0.00. White noise 0.25, 0, 0. | Done |
 | 12 | `linear_sie-then-<index>_trend_dt1_w10`, also `w3` and `w5`. Ends in `window-mean` when the index is averaged over the trend window | `09_residual_analysis.py` | SIE, then indices at onset or averaged over the window | Slope, 3, 5 and 10 yr | Linear regression, two stages | Window t+1 onward | None | SIE 0.075. IPO adds 0.027. Niño 3.4 adds 0.005. Arctic SST adds 0.002. Window-mean indices add about 0. | Done |
-| 13 | `cnn_sstmap-sie_trend_dt1` | `04_cesm2le_cnn_regress.py --tag off1_aux` | Map and SIE | Slope, 10 yr | CNN, regression head | Window t+1 to t+10 | None | Three splits, two seeds. Number to pull. | Partial |
+| 13 | `cnn_sstmap-sie_trend_dt1` | `04_cesm2le_cnn_regress.py --tag off1_aux` | Map and SIE | Slope, 10 yr | CNN, regression head | Window t+1 to t+10 | None | R² 0.103. SIE alone 0.086. SIE with Niño 3.4 and IPO 0.103 (IPO provisional). CNN minus SIE alone +0.013, range −0.040 to +0.024. Three splits, two seeds. | Partial |
 | 14 | `logistic_<inputs>_slowdown_dt0_w<years>_thr<threshold>` | `09_sensitivity_sweep.py` | SIE, indices | Y/N. Windows 8, 10, 12, 15 yr. Thresholds 0.5, 1, 1.5. | Logistic | Window starts at t | None | Ice state beats indices in every cell | Done on onset-inclusive only |
 | 15 | `logistic_<inputs>_slowdown_dt1_w<years>` and `logistic_<inputs>_rapidloss_dt1_w<years>` | `09_rile_compare.py` | SIE, indices | Y/N for both tails. 3, 5, 10 yr. | Logistic | Window t+1 onward | None | Figure built | Done |
 | 16 | `linear_sie-indices_sie_dt1_one-year-ahead` | `09_interannual_check.py` | SIE at t−1, indices at t | September SIE at t | Linear regression | One year | None | R² 0.20, and 0.22 with indices. Pacific link r of −0.11 to −0.15. | Done |
@@ -205,24 +205,40 @@ No new analysis. If a queued run did not finish, leave it out.
 
 ### Day 1 morning. Lock the inputs
 
-- [ ] On profx, check whether the three CNN runs with the window starting one year later (rows 7, 8 and 9, old tags `off1`, `off1_aux` and `off1_pacific`) finished postprocess.
-- [ ] Pull the missing numbers for experiments 4 and 13 from the results folder.
-- [ ] Build the offset panel of Fig 4 (`make_figure.py S5 --tag off1_aux --trend-offset 1`).
+**Step 1. Code changes first, on the laptop.** Every rerun below then happens once.
+
+- [ ] Switch the IPO to `ipo_unfiltered` in `load_climate_indices_jja` (`src/analysis/baselines.py`) and in `src/analysis/obs_predict.py`.
+- [ ] Add the AMO (Trenberth and Shea 2006) to `climate_indices.py` with `_area_mean_ensemble`. North Atlantic box 0 to 60°N, 80°W to 0°, minus the global mean, no smoothing. Add it to the indices that `load_climate_indices_jja` reads.
+- [ ] Commit, push, and pull on profx. This also brings the new figure names.
+- [ ] On profx, rerun `02_cesm2le_climate_indices.py` so the AMO file exists.
+
+**Step 2. Start the network training, on profx, one screen each.** These run while you do step 3. Activate `arcticwatch` and set `LBL1` in each screen.
+
+- [x] Experiments 7 and 8 finished in September. Nothing to rerun.
+- [ ] Experiment 9. Training started 29 December. When it ends, run `bash scripts/run_postprocess.sh off1_pacific`.
+- [ ] Experiment 2, rerun with the sea ice input working, under the new tag `cnn_sstmap-sie_slowdown_dt0`. Build the training files, then `run_retrain.sh`, then `run_postprocess.sh`.
+- [ ] Experiment 13. Run the remaining splits and seeds with `04_cesm2le_cnn_regress.py --tag off1_aux --skip-existing`, or keep three splits and two seeds and state the count in the caption.
+
+**Step 3. Rerun the regressions with the new indices, on profx.** Minutes each. Only after step 1.
+
+- [ ] Experiments 10 and 12. These feed the right panel of Fig 4 and Fig 5.
+- [ ] Experiment 6. This feeds the left panel of Fig 4.
+- [ ] Experiments 15 and 17. These feed Fig 6 and the observations figure.
+- [ ] Experiments 14 and 16, for the supplement.
+- [ ] Experiment 9’s table of logistic scores was written with the old IPO if its training began before step 1. Run `LABELS=$LBL1 bash scripts/run_retrain.sh off1_pacific` once more after step 1. It reuses the trained networks and only rewrites the table.
+- [x] Numbers for experiments 4 and 13 pulled. AUROC 0.69 and R² 0.103.
+
+**Step 4. After the networks finish.**
+
+- [ ] Experiment 18, the four explanation methods, on the new experiment 2 network. Find out first why this step failed in the September queue.
 - [ ] Regenerate `fig_1` with the offset window, or decide to use `fig_S1` as Fig 1.
+- [ ] Build Fig 3 and the left panel of Fig 4 from the new experiment 2. If that rerun failed, use experiment 1 in both and leave experiment 2 out of the paper.
+- [ ] Build the offset panel of Fig 4 (`make_figure.py S5 --tag off1_aux --trend-offset 1`). Add experiment 9 only if it finished.
+- [ ] Rebuild Fig 5 and Fig 6 from the step 3 reruns.
 - [ ] Sync figures into `manuscript_aies/figures/`.
 - [ ] Fill Table S1 from the `baselines_summary.md` files.
-
-* [ ] Rerun experiment 2 with the sea ice input working (map and SIE, window t to t+9). Same training settings as experiment 8, with the labels for the window that starts in the input year. All splits and seeds.
-* [ ] Rerun experiment 18, the four explanation methods, on the new experiment 2 network.
-* [ ] Rebuild Fig 3 and the left panel of Fig 4 from the new experiment 2. If the rerun fails, use experiment 1 in both and leave experiment 2 out of the paper.
-* [ ] Experiment 9. If it did not finish, restart it. If it still is not done by Day 2 morning, leave it out of Fig 4.
-* [ ] Experiment 13 has three splits and two seeds. Run the remaining splits and seeds, or state the count in the caption.
-
-- [ ] Compute the AMO (Trenberth and Shea 2006) with `_area_mean_ensemble` in `climate_indices.py` (North Atlantic box 0 to 60°N, 80°W to 0°, minus the global mean, no smoothing).
-- [ ] Rerun `07_baselines.py --tag off1` and `09_residual_analysis.py` with the AMO, then rebuild Fig 5.
+- [ ] Update the IPO numbers in the outline and in the experiment table.
 - [ ] Optional. Launch the sector run so it finishes while you write. See “Sectors, if added” under Future work.
-
-* [ ] Switch the IPO to `ipo_unfiltered` in `load_climate_indices_jja` and rerun experiments 10 and 12 first. Then 15 and 17. Update the IPO numbers in the outline.
 
 ### Day 1 afternoon. Methods and Part I
 
