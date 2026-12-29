@@ -441,8 +441,8 @@ def _ts_args(d: Data):
 
 
 def build_1(d):
-    img = None
-    if d.a.schematic and Path(d.a.schematic).exists():
+    img = "draw" if d.a.schematic == "draw" else None
+    if img is None and d.a.schematic and Path(d.a.schematic).exists():
         from PIL import Image
         img = np.asarray(Image.open(d.a.schematic))
     return paper.fig_1(schematic=img, **_ts_args(d))
@@ -545,7 +545,8 @@ def parse_args(argv=None):
     p.add_argument("--month", default="SEP")
     p.add_argument("--forced-method", default="ensmean", choices=["ensmean", "linear"])
     p.add_argument("--single-model", action="store_true", help="Fig 4: add the single-CNN panel")
-    p.add_argument("--schematic", default=str(paths.DATA_ROOT / "models/schematic/cnn_schematic.png"))
+    p.add_argument("--schematic", default="draw",
+                   help="Fig 1a: 'draw' = the experiment schematic drawn in code (default); a path = use that image; 'none' = no panel")
     p.add_argument("--n-boot", type=int, default=2000)
     p.add_argument("--baselines-tag", default=None,
                    help="results/baselines/<tag> to plot in S3 (default: derived from --labels)")

@@ -59,18 +59,31 @@ def _trim_white(img: np.ndarray, thresh: int = 250) -> np.ndarray:
 def fig_1(nsidc: dict, sie: np.ndarray, years: np.ndarray, labels: xr.Dataset,
           member: int = 6, schematic: Optional[np.ndarray] = None, window: int = 10,
           varname="SIE", month="SEP", xmax=2100) -> plt.Figure:
-    """(a) CNN schematic image (optional), (b) NSIDC SIE with trend segments, (c) members."""
+    """(a) schematic (optional), (b) NSIDC SIE with trend segments, (c) members.
+
+    ``schematic``: "draw" for the experiment schematic drawn in code, an image array, or None for no panel (a).
+    """
     tyrs = labels["nyr"].values.astype(int)
     trends, slow = labels["linear_trends_ens"].values, labels["slowdown"].values.astype(int)
     if schematic is not None:
         # Schematic on top at full width, (b) and (c) side by side below.  The figure is
         # kept narrow (12 in) so that, scaled to the GRL column, the fonts stay legible.
-        schematic = _trim_white(schematic)
+        drawn = isinstance(schematic, str)
+        if drawn:
+            from . import schematic as sch
+            ratio = sch.ASPECT * 1.12                                # fills the panel width
+        else:
+            schematic = _trim_white(schematic)
+            ratio = schematic.shape[0] / schematic.shape[1] * 0.92   # image drawn at ~92 % width
         w = 12.0
-        h_top = w * schematic.shape[0] / schematic.shape[1] * 0.92   # schematic drawn at ~92 % width
+        h_top = w * ratio
         fig = plt.figure(figsize=(w, h_top + 4.6))
         gs = fig.add_gridspec(2, 2, height_ratios=[h_top, 4.2], hspace=0.28, wspace=0.22)
-        ax_a = fig.add_subplot(gs[0, :]); ax_a.imshow(schematic); ax_a.axis("off")
+        ax_a = fig.add_subplot(gs[0, :])
+        if drawn:
+            sch.draw_experiment_schematic(ax_a)
+        else:
+            ax_a.imshow(schematic); ax_a.axis("off")
         panel_label(ax_a, "(a)", x=0.04, y=1.0)                      # above the image's top-left corner
         ax_b, ax_c = fig.add_subplot(gs[1, 0]), fig.add_subplot(gs[1, 1])
         lb, lc = "(b)", "(c)"
