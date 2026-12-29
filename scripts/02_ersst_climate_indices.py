@@ -83,10 +83,10 @@ def _stamp(output_file: str, dates) -> None:
 def compute_nino34(sst_dir, lat, lon, years) -> None:
     """Compute Niño3.4 index and save."""
     print('\n[1/3] Computing Niño3.4 index ...')
-    nino34, labels = compute_nino34_index(sst_dir, lat, lon, years)
+    nino34, labels, unsmoothed = compute_nino34_index(sst_dir, lat, lon, years, return_unsmoothed=True)
 
     output_file = str(_indices_dir() / f"{PRODUCT['prefix']}_nino34_index.nc")
-    save_nino34(nino34, labels, years, output_file); _stamp(output_file, DATES)
+    save_nino34(nino34, labels, years, output_file, nino34_unsmoothed=unsmoothed); _stamp(output_file, DATES)
 
 
 def compute_enso_cptp(sst_dir, lat, lon, years) -> None:

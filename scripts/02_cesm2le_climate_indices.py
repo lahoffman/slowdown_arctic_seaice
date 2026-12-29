@@ -84,14 +84,14 @@ def _indices_dir() -> Path:
 def compute_nino34(sst_dir, lat, lon, years) -> None:
     """Compute Niño3.4 index and save."""
     print('\n[1/5] Computing Niño3.4 index ...')
-    nino34, _, labels, _ = compute_nino34_index(sst_dir, lat, lon, years)
+    nino34, _, labels, _, unsmoothed = compute_nino34_index(sst_dir, lat, lon, years, return_unsmoothed=True)
 
     nino34_jja = nino34[:, :, 5:8]
     labels_jja = labels[:, :, 5:8]
 
     output_file = str(_indices_dir() / 'cesm2le_nino34_index.nc')
     save_nino34(nino34, labels, years, output_file,
-                nino34_jja=nino34_jja, labels_jja=labels_jja)
+                nino34_jja=nino34_jja, labels_jja=labels_jja, nino34_unsmoothed=unsmoothed)
 
 
 def compute_enso_cptp(sst_dir, lat, lon, years) -> None:
@@ -117,14 +117,14 @@ def compute_ipo(sst_dir, lat, lon, years) -> None:
 def compute_arctic(sst_dir, lat, lon, years) -> None:
     """Compute Arctic SST index and save."""
     print('\n[4/5] Computing Arctic SST index ...')
-    arctic_sst, _, labels, _ = compute_arctic_sst_index(sst_dir, lat, lon, years)
+    arctic_sst, _, labels, _, unsmoothed = compute_arctic_sst_index(sst_dir, lat, lon, years, return_unsmoothed=True)
 
     arctic_sst_jja = arctic_sst[:, :, 5:8]
     labels_jja     = labels[:, :, 5:8]
 
     output_file = str(_indices_dir() / 'cesm2le_arctic_sst_index.nc')
     save_arctic_sst(arctic_sst, labels, years, output_file,
-                    arctic_sst_jja=arctic_sst_jja, labels_jja=labels_jja)
+                    arctic_sst_jja=arctic_sst_jja, labels_jja=labels_jja, arctic_sst_unsmoothed=unsmoothed)
 
 def compute_arctic_forced_em(sst_dir, lat, lon, years) -> None:
     """Compute CESM2 Arctic SST forced ensemble mean and save."""

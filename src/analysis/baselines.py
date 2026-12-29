@@ -116,11 +116,11 @@ def load_climate_indices_jja(indices_dir: Path, start_year: int, end_year: int
                              ) -> Dict[str, np.ndarray]:
     """JJA-mean Niño3.4, IPO, Arctic SST and AMO indices, each (nens, nyear).
 
-    The IPO is the unfiltered index: the low-pass filtered one is two-sided, so it contains later years.
+    No index is filtered or smoothed: a two-sided filter or centered running mean contains later months.
     """
-    specs = [("nino34", "cesm2le_nino34_index.nc",     "nino34_months"),
+    specs = [("nino34", "cesm2le_nino34_index.nc",     "nino34_unsmoothed"),
              ("ipo",    "cesm2le_ipo_index.nc",        "ipo_unfiltered"),
-             ("arctic", "cesm2le_arctic_sst_index.nc", "arctic_sst_months"),
+             ("arctic", "cesm2le_arctic_sst_index.nc", "arctic_sst_unsmoothed"),
              ("amo",    "cesm2le_amo_index.nc",        "amo_months")]
     out = {}
     for key, fname, var in specs:
@@ -129,6 +129,8 @@ def load_climate_indices_jja(indices_dir: Path, start_year: int, end_year: int
             print(f"  [skip] {fname} not found — {key} omitted")
             continue
         with xr.open_dataset(fpath) as ds:
+            if var not in ds:
+                raise KeyError(f"{var} is not in {fname}: rebuild it with scripts/02_cesm2le_climate_indices.py")
             arr = ds[var].sel(nyr=slice(start_year, end_year)).values
         out[key] = np.nanmean(arr[:, :, 5:8], axis=2)
     return out

@@ -44,26 +44,30 @@ MONTH_LABELS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN',
 # Shared helpers
 # ─────────────────────────────────────────────────────────────────────────────
 
-def _remove_forced_signal(sst: np.ndarray) -> np.ndarray:
+def _remove_forced_signal(sst: np.ndarray, group_size: int = 50) -> np.ndarray:
     """
-    Remove the forced signal (ensemble mean) from SST.
+    Remove the forced signal from SST: the mean of each member's own forcing group.
 
-    The forced signal is estimated as the ensemble mean across all members at
-    each time step and grid point. Subtracting it isolates the internal
-    variability component for each member.
+    Members come in blocks of ``group_size`` (0-49 CMIP6 biomass burning, 50-99 smoothed),
+    the same grouping used for the SST maps and for sea ice extent.
 
     Parameters
     ----------
     sst : np.ndarray
         SST data, shape (nens, ntime, nlat, nlon)
+    group_size : int
+        Members per forcing group, in file order.
 
     Returns
     -------
     np.ndarray
-        Internal variability SST, shape (nens, ntime, nlat, nlon)
+        Internal variability SST, same shape.
     """
-    forced = np.nanmean(sst, axis=0, keepdims=True)  # (1, ntime, nlat, nlon)
-    return sst - forced
+    out = np.empty_like(sst)
+    for i in range(0, sst.shape[0], group_size):
+        block = sst[i:i + group_size]
+        out[i:i + group_size] = block - np.nanmean(block, axis=0, keepdims=True)
+    return out
 
 
 def _area_mean_ensemble(
@@ -364,9 +368,13 @@ def compute_nino34_index(
     remove_forced: bool = True,
     member_groups: List[str] = ['first50', 'last50'],
     verbose: bool = True,
+    return_unsmoothed: bool = False,
 ) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """
     Compute the Niño3.4 ENSO index for the CESM2-LE ensemble.
+
+    ``return_unsmoothed=True`` adds a fifth output: the index with no running mean,
+    (nens, nyear, 12), for use as a model input (the centered mean contains later months).
 
     Niño3.4 box: 5S–5N, 170W–120W (190–240°E).
 
@@ -467,6 +475,8 @@ def compute_nino34_index(
     nino34_transpose = nino34_stack.transpose(1, 2, 0)          # (nens, nyears, 12)
     nino34_flat      = nino34_transpose.reshape(nens, ntime)    # (nens, ntime)
 
+    unsmoothed = _normalize_by_baseline_std_ensemble(nino34_flat, years_flat, baseline=baseline)
+
     # 5. 5-month running mean
     nino34_flat = uniform_filter1d(nino34_flat, size=smooth_months,
                                    axis=1, mode='nearest')
@@ -484,6 +494,8 @@ def compute_nino34_index(
     nino34 = nino34_flat.reshape(nens, nyear, 12)
     labels = labels_flat.reshape(nens, nyear, 12)
 
+    if return_unsmoothed:
+        return nino34, nino34_flat, labels, labels_flat, unsmoothed.reshape(nens, nyear, 12)
     return nino34, nino34_flat, labels, labels_flat
 
 
@@ -920,9 +932,13 @@ def compute_arctic_sst_index(
     remove_forced: bool = True,
     member_groups: List[str] = ['first50', 'last50'],
     verbose: bool = True,
+    return_unsmoothed: bool = False,
 ) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """
     Compute the Arctic SST Index for the CESM2-LE ensemble.
+
+    ``return_unsmoothed=True`` adds a fifth output: the index with no running mean,
+    (nens, nyear, 12), for use as a model input (the centered mean contains later months).
 
     Defined as the cos(lat)-weighted area mean of SST over all longitudes
     and all latitudes north of 60N.  Processing follows the same pipeline
@@ -999,6 +1015,8 @@ def compute_arctic_sst_index(
     nens = arctic_stack.shape[1]
     arctic_flat = arctic_stack.transpose(1, 2, 0).reshape(nens, ntime)
 
+    unsmoothed = _normalize_by_baseline_std_ensemble(arctic_flat, years_flat, baseline=baseline)
+
     # Smooth
     arctic_flat = uniform_filter1d(arctic_flat, size=smooth_months,
                                    axis=1, mode='nearest')
@@ -1014,6 +1032,8 @@ def compute_arctic_sst_index(
     arctic_sst = arctic_flat.reshape(nens, nyear, 12)
     labels     = labels_flat.reshape(nens, nyear, 12)
 
+    if return_unsmoothed:
+        return arctic_sst, arctic_flat, labels, labels_flat, unsmoothed.reshape(nens, nyear, 12)
     return arctic_sst, arctic_flat, labels, labels_flat
 
 
@@ -1088,7 +1108,8 @@ def save_nino34(
     years: np.ndarray,
     output_file: str,
     nino34_jja: Optional[np.ndarray] = None,
-    labels_jja: Optional[np.ndarray] = None
+    labels_jja: Optional[np.ndarray] = None,
+    nino34_unsmoothed: Optional[np.ndarray] = None,
 ) -> None:
     """
     Save CESM2-LE Niño3.4 index and labels to NetCDF.
@@ -1115,6 +1136,8 @@ def save_nino34(
         "nino34_months": (("nens", "nyr", "nm"), nino34),
         "nino_labels":   (("nens", "nyr", "nm"), labels),
     }
+    if nino34_unsmoothed is not None:                    # no running mean: the model input
+        data_vars["nino34_unsmoothed"] = (("nens", "nyr", "nm"), nino34_unsmoothed)
     coords = {
         "nens": np.arange(nens),
         "nyr":  years,
@@ -1239,6 +1262,7 @@ def save_arctic_sst(
     output_file: str,
     arctic_sst_jja: Optional[np.ndarray] = None,
     labels_jja: Optional[np.ndarray] = None,
+    arctic_sst_unsmoothed: Optional[np.ndarray] = None,
 ) -> None:
     """
     Save CESM2-LE Arctic SST Index and labels to NetCDF.
@@ -1265,6 +1289,8 @@ def save_arctic_sst(
         "arctic_sst_months": (("nens", "nyr", "nm"), arctic_sst),
         "arctic_labels":     (("nens", "nyr", "nm"), labels),
     }
+    if arctic_sst_unsmoothed is not None:                # no running mean: the model input
+        data_vars["arctic_sst_unsmoothed"] = (("nens", "nyr", "nm"), arctic_sst_unsmoothed)
     coords = {
         "nens": np.arange(nens),
         "nyr":  years,

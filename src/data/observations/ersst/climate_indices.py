@@ -282,10 +282,13 @@ def compute_nino34_index(
     baseline: Tuple[int, int] = (1990, 2020),
     smooth_months: int = 5,
     threshold: float = 0.4,
-    min_length: int = 6
+    min_length: int = 6,
+    return_unsmoothed: bool = False,
 ) -> Tuple[np.ndarray, np.ndarray]:
     """
     Compute the Niño3.4 ENSO index.
+
+    ``return_unsmoothed=True`` adds a third output: the index with no running mean (the model input).
 
     Steps: area mean → monthly anomalies → detrend → smooth → normalize.
 
@@ -328,6 +331,8 @@ def compute_nino34_index(
     # Linear detrend
     anoms = _detrend_linear(anoms)
 
+    unsmoothed = _normalize_by_baseline_std(anoms, years, baseline=baseline)
+
     # Smooth
     anoms = uniform_filter1d(anoms, size=smooth_months, mode='nearest')
 
@@ -337,6 +342,8 @@ def compute_nino34_index(
     # Phase labels
     labels = enso_phase_labels(nino34, threshold=threshold, min_length=min_length)
 
+    if return_unsmoothed:
+        return nino34, labels, unsmoothed
     return nino34, labels
 
 
@@ -793,18 +800,16 @@ def save_nino34(
     nino34: np.ndarray,
     labels: np.ndarray,
     dates: pd.DatetimeIndex,
-    output_file: str
+    output_file: str,
+    nino34_unsmoothed: Optional[np.ndarray] = None,
 ) -> None:
     """Save Niño3.4 index and labels to NetCDF."""
     Path(output_file).parent.mkdir(parents=True, exist_ok=True)
 
-    ds = xr.Dataset(
-        {
-            "nino34": (("nt",), nino34),
-            "labels": (("nt",), labels),
-        },
-        coords={"nt": np.arange(len(nino34))},
-    )
+    data_vars = {"nino34": (("nt",), nino34), "labels": (("nt",), labels)}
+    if nino34_unsmoothed is not None:                    # no running mean: the model input
+        data_vars["nino34_unsmoothed"] = (("nt",), nino34_unsmoothed)
+    ds = xr.Dataset(data_vars, coords={"nt": np.arange(len(nino34))})
     ds.attrs['description'] = 'ERSSTv5 Niño3.4 index and ENSO phase labels'
 
     encoding = {v: {"zlib": True, "complevel": 4} for v in ds.data_vars}
