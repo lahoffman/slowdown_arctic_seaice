@@ -1,0 +1,39 @@
+# Sea ice extent for every CMIP model in the bucket. One Kubernetes job per archive (cmip6 or cmip7).
+#
+#   kubectl create configmap cmip-sie-code --from-file=scripts/11_cmip_sea_ice_extent.py --dry-run=client -o yaml | kubectl apply -f -
+#   sed "s/ERA/cmip6/g" k8s/cmip_sea_ice_extent_job.yaml | kubectl apply -f -
+#   kubectl logs -f job/cmip-sie-cmip6
+#
+# Needs a secret named arcticwatch-s3 holding AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: cmip-sie-ERA
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 86400
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: extent
+          image: python:3.11-slim
+          command: ["bash", "-c"]
+          args:
+            - pip install -q numpy xarray netCDF4 s3fs &&
+              python -u /code/11_cmip_sea_ice_extent.py --era ERA --jobs 8 --scratch /scratch/work --out /scratch/out
+          envFrom:
+            - secretRef:
+                name: arcticwatch-s3
+          resources:
+            requests: {cpu: "8", memory: 16Gi, ephemeral-storage: 30Gi}
+            limits: {cpu: "8", memory: 16Gi, ephemeral-storage: 30Gi}
+          volumeMounts:
+            - {name: code, mountPath: /code}
+            - {name: scratch, mountPath: /scratch}
+      volumes:
+        - name: code
+          configMap:
+            name: cmip-sie-code
+        - name: scratch
+          emptyDir: {}
