@@ -31,10 +31,11 @@ SUPPLEMENT = {
     "Fig_S8.png": dict(kind="diagnostic", src="xai_compare_rel_base.png", needs="05b_xai_compare.py --tag rel_base"),
     "Fig_S9.png": dict(kind="diagnostic", src="aies_cnn_variants.png", needs="13_paper_figures.py cnn_variants"),
     "Fig_S10.png": dict(kind="diagnostic", src="aies_models_two_windows.png", needs="13_paper_figures.py two_windows"),
-    "Fig_S11.png": dict(kind="diagnostic", src="aies_tails.png", needs="13_paper_figures.py tails"),
-    "Fig_S12.pdf": dict(kind="make_figure", ids=["S18"], args=[], needs="02_obs_compare_products"),
-    "Fig_S13.pdf": dict(kind="make_figure", ids=["S19"], args=[], needs="09_obs_forced_removal"),
-    "Fig_S14.png": dict(kind="diagnostic", src="aies_observations_ersst.png", needs="13_paper_figures.py observations_ersst"),
+    "Fig_S11.png": dict(kind="diagnostic", src="aies_trend_regression.png", needs="13_paper_figures.py trend_regression"),
+    "Fig_S12.png": dict(kind="diagnostic", src="aies_tails.png", needs="13_paper_figures.py tails"),
+    "Fig_S13.pdf": dict(kind="make_figure", ids=["S18"], args=[], needs="02_obs_compare_products"),
+    "Fig_S14.pdf": dict(kind="make_figure", ids=["S19"], args=[], needs="09_obs_forced_removal"),
+    "Fig_S15.png": dict(kind="diagnostic", src="aies_observations_ersst.png", needs="13_paper_figures.py observations_ersst"),
 }
 
 MANIFEST = {**SUPPLEMENT, **MAIN}

@@ -10,8 +10,9 @@ results/figures/diagnostics/, where make_figures_aies.py picks them up under the
   composites          composite SST and relevance for the SST-map CNN on the two windows      (Fig_S7)
   cnn_variants        the CNN configurations on the window t+1 to t+10                        (Fig_S9)
   two_windows         same models on the two trend windows, and region occlusion              (Fig_S10)
-  tails               slowdowns and rapid ice loss against trend length                       (Fig_S11)
-  observations_ersst  as observations, with ERSSTv5                                           (Fig_S14)
+  trend_regression    linear regression of the trend: SIE alone, and what each index adds     (Fig_S11)
+  tails               slowdowns and rapid ice loss against trend length                       (Fig_S12)
+  observations_ersst  as observations, with ERSSTv5                                           (Fig_S15)
 
   python scripts/13_paper_figures.py              # all
   python scripts/13_paper_figures.py inputs observations
@@ -48,8 +49,12 @@ def occlusion(tag):
 
 
 def fig3():
+    return aies.fig_inputs(table("off1"), occlusion("off1")), "aies_inputs.png"
+
+
+def trend_regression():
     resid = {w: xr.open_dataset(paths.RESULTS_DIR / "residual" / f"w{w}_off1" / "residual_skill.nc").load() for w in LENGTHS}
-    return aies.fig_inputs(table("off1"), resid, occlusion("off1")), "aies_inputs.png"
+    return aies.fig_trend_regression(resid), "aies_trend_regression.png"
 
 
 def s14():
@@ -140,7 +145,8 @@ def s9():
     return fig, "aies_composites_two_windows.png"
 
 
-BUILDERS = {"inputs": fig3, "observations": fig4, "composites": s9, "cnn_variants": s1, "two_windows": s14, "tails": s6,
+BUILDERS = {"inputs": fig3, "observations": fig4, "composites": s9, "cnn_variants": s1, "two_windows": s14, "trend_regression": trend_regression,
+            "tails": s6,
             "observations_ersst": s13}
 
 
