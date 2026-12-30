@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 """
-15_fig2_two_panels.py — main-text Fig 2, drawn on the laptop from two small result files.
+15_fig2_two_panels.py — main-text Fig 2 (three panels), drawn on the laptop from two small result files.
 
-(a) R² of the ten-year trend on the starting-year value, against where the trend window starts, for
-    CESM2-LE sea ice extent, global-mean temperature and white noise (docs/results_summaries/coupling/summary.md).
-(b) The same R² for sea ice extent in every climate model, measured against the value expected from
-    year-to-year persistence alone (cmip_derived/cmip6/sie_regression_cmip6.csv).
+(a) Illustration with one white-noise series: the trend fitted from year t contains the value in year t,
+    the trend fitted from year t+1 does not.
+(b) Test R² of the ten-year trend on the value in year t, against the first year of the trend window, for
+    white noise, CESM2-LE global-mean temperature, and September sea ice extent in CESM2-LE and each CMIP model.
+(c) The same R² for sea ice extent against the value expected from year-to-year persistence alone.
 
-  python scripts/15_fig2_two_panels.py          # writes manuscript_aies/figures/fig_2.png
+Inputs: docs/results_summaries/coupling/summary.md and cmip_derived/cmip6/sie_regression_cmip6.csv.
+
+  python scripts/15_fig2_two_panels.py          # writes manuscript_aies/figures/Fig_2.png
 """
 import csv
 from pathlib import Path
@@ -20,51 +23,75 @@ import numpy as np
 ROOT = Path(__file__).resolve().parent.parent
 COUPLING = ROOT / "docs" / "results_summaries" / "coupling" / "summary.md"
 MODELS = ROOT / "cmip_derived" / "cmip6" / "sie_regression_cmip6.csv"
-OUT = ROOT / "manuscript_aies" / "figures" / "fig_2.png"
+OUT = ROOT / "manuscript_aies" / "figures" / "Fig_2.png"
 MARKS = {0: "o", 1: "s", 2: "^"}
-HIGHLIGHT = "CESM2-LE"
+CESM = "CESM2-LE"
+ORANGE, BLUE = "#D55E00", "#0072B2"
 
 
 def coupling_table(path):
-    """{series: [R² at t, t+1, t+2]} from the summary table."""
+    """White noise and global-mean temperature R² at t, t+1, t+2 from the summary table."""
     rows = [[c.strip() for c in line.strip("|").split("|")] for line in path.read_text().splitlines() if line.startswith("| t+")]
     cols = np.array([[float(v) for v in r[1:]] for r in rows])
-    return {"White noise": cols[:, 0], "Global-mean temperature": cols[:, 1], "Sea ice extent": cols[:, 2]}
+    return cols[:, 0], cols[:, 1]
+
+
+def example_series():
+    """Eleven years of white noise with a high first value, and the two fitted trend lines."""
+    x = np.array([2.1, -0.3, 0.6, -0.8, 0.2, 0.9, -0.5, 0.1, -0.9, 0.4, 0.7])
+    years = np.arange(11)
+    fit = lambda sl: np.polyval(np.polyfit(years[sl], x[sl], 1), years[sl])
+    return years, x, fit(slice(0, 10)), fit(slice(1, 11))
 
 
 def main():
     plt.rcParams.update({"font.size": 12, "axes.spines.top": False, "axes.spines.right": False})
-    fig, (ax, bx) = plt.subplots(1, 2, figsize=(11.5, 4.8))
+    fig, (ax, bx, cx) = plt.subplots(1, 3, figsize=(16.5, 4.8), gridspec_kw=dict(width_ratios=[0.9, 1, 1]))
 
-    series = coupling_table(COUPLING)
-    style = {"White noise": ("0.55", "--"), "Global-mean temperature": ("#D55E00", "-"), "Sea ice extent": ("#0072B2", "-")}
-    for name, r2 in series.items():
-        ax.plot(range(len(r2)), r2, marker="o", ms=7, lw=2, color=style[name][0], ls=style[name][1], label=name)
-    ax.set_xticks(range(3))
-    ax.set_xticklabels(["t", "t+1", "t+2"])
-    ax.set_xlabel("first year of the trend window")
-    ax.set_ylabel("R² of the ten-year trend\non the value in year t")
-    ax.set_ylim(-0.01, None)
-    ax.legend(frameon=False)
-    ax.set_title("(a) CESM2-LE", loc="left", weight="bold")
+    years, x, line0, line1 = example_series()
+    ax.plot(years, x, color="0.6", lw=1, zorder=1)
+    ax.scatter(years[1:], x[1:], s=38, color="0.35", zorder=3)
+    ax.scatter(years[0], x[0], s=150, color="k", zorder=4, label="value in year t (the predictor)")
+    ax.plot(years[:10], line0, color=ORANGE, lw=2.6, label="trend over t to t+9")
+    ax.plot(years[1:], line1, color=BLUE, lw=2.6, label="trend over t+1 to t+10")
+    ax.set_xticks([0, 1, 5, 9, 10])
+    ax.set_xticklabels(["t", "t+1", "t+5", "t+9", "t+10"])
+    ax.set_yticks([])
+    ax.set_ylabel("anomaly")
+    ax.legend(frameon=False, fontsize=10, loc="upper right")
+    ax.set_title("(a)", loc="left", weight="bold")
 
+    noise, gmt = coupling_table(COUPLING)
     rows = [r for r in csv.DictReader(open(MODELS)) if int(r["members"]) >= 10]
-    names = sorted({r["model"] for r in rows if r["model"] != HIGHLIGHT})
+    names = sorted({r["model"] for r in rows if r["model"] != CESM})
     colors = dict(zip(names, plt.cm.tab10(np.arange(len(names)))))
-    colors[HIGHLIGHT] = "k"
+    colors[CESM] = "k"
+    series = {m: [float(r["r2_test"]) for r in sorted((r for r in rows if r["model"] == m), key=lambda r: int(r["offset"]))] for m in [CESM] + names}
+    for m in names:
+        bx.plot(range(3), series[m], marker="o", ms=4, lw=1.2, color=colors[m], label=f"SIE, {m}")
+    if series[CESM]:
+        bx.plot(range(3), series[CESM], marker="o", ms=7, lw=2.6, color="k", label=f"SIE, {CESM}", zorder=5)
+    bx.plot(range(3), gmt, marker="o", ms=6, lw=2, color="0.45", ls="-.", label=f"global-mean temperature, {CESM}", zorder=4)
+    bx.plot(range(3), noise, marker="o", ms=6, lw=2, color="0.45", ls=":", label="white noise", zorder=4)
+    bx.set_xticks(range(3))
+    bx.set_xticklabels(["t", "t+1", "t+2"])
+    bx.set_xlabel("first year of the ten-year trend window")
+    bx.set_ylabel("R² of the trend on the value in year t\n(test members)")
+    bx.set_ylim(-0.01, None)
+    bx.legend(frameon=False, fontsize=8.5)
+    bx.set_title("(b)", loc="left", weight="bold")
+
     for r in rows:
-        big = r["model"] == HIGHLIGHT
-        bx.scatter(float(r["r2_expected"]), float(r["r2_all"]), marker=MARKS[int(r["offset"])], s=110 if big else 55,
+        big = r["model"] == CESM
+        cx.scatter(float(r["r2_expected"]), float(r["r2_test"]), marker=MARKS[int(r["offset"])], s=110 if big else 55,
                    color=colors[r["model"]], edgecolor="k", linewidth=0.5, zorder=4 if big else 3)
-    top = 1.12 * max(max(float(r["r2_all"]), float(r["r2_expected"])) for r in rows)
-    bx.plot([0, top], [0, top], color="0.5", lw=1, zorder=0)
-    for m in ([HIGHLIGHT] if any(r["model"] == HIGHLIGHT for r in rows) else []) + names:
-        bx.scatter([], [], color=colors[m], s=55, label=m)
+    top = 1.1 * max(max(float(r["r2_test"]), float(r["r2_expected"])) for r in rows)
+    cx.plot([0, top], [0, top], color="0.5", lw=1, zorder=0)
     for k, mk in MARKS.items():
-        bx.scatter([], [], color="w", edgecolor="k", marker=mk, s=55, label=f"window starts at t+{k}" if k else "window starts at t")
-    bx.set(xlim=(0, top), ylim=(0, top), xlabel="R² expected from year-to-year persistence", ylabel="R² measured")
-    bx.legend(frameon=False, fontsize=8, loc="upper left")
-    bx.set_title("(b) sea ice extent in each climate model", loc="left", weight="bold")
+        cx.scatter([], [], color="w", edgecolor="k", marker=mk, s=55, label="window starts at t" + (f"+{k}" if k else ""))
+    cx.set(xlim=(0, top), ylim=(-0.01, top), xlabel="R² expected from year-to-year persistence of SIE", ylabel="R² measured (test members)")
+    cx.legend(frameon=False, fontsize=9, loc="upper left")
+    cx.set_title("(c)", loc="left", weight="bold")
 
     fig.tight_layout()
     OUT.parent.mkdir(parents=True, exist_ok=True)

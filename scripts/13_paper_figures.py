@@ -1,18 +1,20 @@
 #!/usr/bin/env python3
 """
-13_paper_figures.py — the main-text figures of the AIES manuscript that combine several experiments.
+13_paper_figures.py — figures of the AIES manuscript that combine several experiments.
 
 Reads results that already exist (no training, no regressions) and writes PNGs to
-results/figures/diagnostics/, where make_figures_aies.py picks them up.
+results/figures/diagnostics/, where make_figures_aies.py picks them up under their manuscript names.
 
-  fig3   composite SST and relevance, network on window t to t+9 against t+1 to t+10, one colour scale
-  fig4   test AUROC of the logistic regressions and the networks on both windows
-  fig5   what each index adds to SIE, and both tails at 3, 5 and 10 years
-  fig6   the observed record, logistic regression on SIE
-  slope  network predicting the slope against network predicting yes or no (also writes a summary)
+  fig3  same models on the two trend windows, and region occlusion for the SST-map CNN      (Fig_3)
+  fig4  which inputs carry information, window t+1 to t+10                                   (Fig_4)
+  fig5  the observed record, logistic regression on SIE, OISST                               (Fig_5)
+  s1    the CNN configurations on the window t+1 to t+10                                     (Fig_S1)
+  s6    slowdowns and rapid ice loss against trend length                                    (Fig_S6)
+  s9    composite SST and relevance for the SST-map CNN on the two windows                   (Fig_S9)
+  s13   as fig5 with ERSSTv5                                                                 (Fig_S13)
 
-  python scripts/13_paper_figures.py                 # all
-  python scripts/13_paper_figures.py fig4 fig5
+  python scripts/13_paper_figures.py              # all
+  python scripts/13_paper_figures.py fig3 fig4
 """
 import argparse
 import sys
@@ -31,64 +33,48 @@ from src.plotting import aies, style as st
 OUT = paths.FIGURES_DIR / "diagnostics"
 BASE = paths.RESULTS_DIR / "baselines"
 LENGTHS = (3, 5, 10)
+WINDOWS = {"window t to t+9": "rel_base", "window t+1 to t+10": "off1"}      # the SST-map CNN on each window
 
 
 def table(tag):
     return xr.open_dataset(BASE / tag / "baselines_all_splits.nc").load()
 
 
-def _agreement(acc):
-    """Mean pattern correlation between the composite relevance maps of the individual networks."""
-    maps = np.stack(acc.lrp["TP"])
-    flat = maps.reshape(len(maps), -1)
-    c = np.corrcoef(flat[:, np.isfinite(flat).all(0)])
-    return float(c[np.triu_indices(len(c), 1)].mean())
-
-
-def _arctic_share(comp, north=65.0):
-    """Share of the absolute composite relevance that lies poleward of ``north``, weighted by cell area."""
-    w = np.abs(comp["lrp"]) * np.cos(np.deg2rad(comp["lat"]))[:, None]
-    return float(np.nansum(w[comp["lat"] >= north]) / np.nansum(w))
+def occlusion(tag):
+    files = sorted((paths.RESULTS_DIR / "occlusion" / tag).glob("occlusion_split*.nc"))
+    if not files:
+        raise FileNotFoundError(f"results/occlusion/{tag}/occlusion_split*.nc (08_occlusion.py --tag {tag})")
+    return xr.concat([xr.open_dataset(f).load() for f in files], dim="split")
 
 
 def fig3():
-    import make_figure as mf
-    accs = {"window t to t+9": mf.Data(mf.parse_args(["--tag", "rel_base"])).pass_over_splits()["acc"],
-            "window t+1 to t+10": mf.Data(mf.parse_args(["--tag", "off1", "--trend-offset", "1"])).pass_over_splits()["acc"]}
-    comps = {k: a.result("TP", normalise=False) for k, a in accs.items()}
-    fig, ratio = aies.fig_composite_before_after(*comps.values())
-    lines = ["# Composite relevance for correctly predicted slowdowns, experiments 3 and 7\n",
-             "| | agreement between networks (mean pattern correlation) | share of relevance north of 65N |", "|---|---|---|"]
-    lines += [f"| {k} | {_agreement(accs[k]):.2f} | {_arctic_share(comps[k]):.2f} |" for k in comps]
-    lines.append(f"\nRelevance amplitude (97th percentile) on the second window as a share of the first: {ratio:.2f}")
-    (OUT / "aies_fig3_composites.md").write_text("\n".join(lines) + "\n")
-    print("\n".join(lines))
-    return fig, "aies_fig3_composites.png"
+    occ = {lab: occlusion(tag) for lab, tag in WINDOWS.items()}
+    return aies.fig_models_two_windows(table("rel_base"), table("off1"), occ), "aies_models_two_windows.png"
 
 
 def fig4():
-    after = {"CNN, SST map": table("off1"), "CNN, SST map and SIE": table("off1_aux"),
-             "CNN, SST map south of 50°N and SIE": table("off1_pacific")}
-    return aies.fig_skill_before_after(table("rel_base"), after), "aies_fig4_skill.png"
-
-
-def fig5():
     resid = {w: xr.open_dataset(paths.RESULTS_DIR / "residual" / f"w{w}_off1" / "residual_skill.nc").load() for w in LENGTHS}
-    tails = {"slowdown": {w: table(f"slow_w{w}_off1") for w in LENGTHS},
-             "rapid loss": {w: table(f"rile_w{w}_off1") for w in LENGTHS}}
-    return aies.fig_what_adds(resid, tails), "aies_fig5_what_adds.png"
+    return aies.fig_inputs(table("off1"), resid), "aies_inputs.png"
 
 
-def fig6(product="oisst"):
+def _observations(product):
     root = paths.RESULTS_DIR / "obs_predict" / "w10_off1"
     f = next((p for p in (root / product / "obs_predict_linear.nc", root / "obs_predict_linear.nc") if p.exists()), None)
     if f is None:
         raise FileNotFoundError(f"obs_predict_linear.nc under {root} (10_obs_baseline_predict.py --product {product})")
-    return aies.fig_observations(xr.open_dataset(f).load()), "aies_fig6_observations.png"
+    return aies.fig_observations(xr.open_dataset(f).load())
 
 
-def slope():
-    """Score the slope network as a classifier of each tail and set it beside the yes-or-no network."""
+def fig5():
+    return _observations("oisst"), "aies_observations_oisst.png"
+
+
+def s13():
+    return _observations("ersst"), "aies_observations_ersst.png"
+
+
+def slope_scores():
+    """AUROC of the slope CNN scored as a classifier of each tail, one value per network. Also writes a summary."""
     from sklearn.metrics import roc_auc_score
     labels = paths.CESM2LE_SLOWDOWNS_DIR / "cesm2le_sie_slowdown_relative_SEP_w10_s1_group_off1_1990-2100.nc"
     with xr.open_dataset(labels) as ds:
@@ -103,22 +89,58 @@ def slope():
         y, p = d["y_true"][ok], d["y_pred"][ok]
         slow.append(roc_auc_score(y > sigma, p))
         rapid.append(roc_auc_score(y < -sigma, -p))
-    yes_no = table("off1_aux")["metric_value"].sel(metric="AUROC")
-    runs = [m for m in yes_no.model.values if str(m).startswith("cnn_run")]
-    auroc = lambda t: t["metric_value"].sel(metric="AUROC", model="logit_sie_anom").values
-    scores = {"slowdown": {"CNN, yes or no": yes_no.sel(model=runs).values.ravel(), "CNN, slope": np.array(slow),
-                           "Logistic on SIE": auroc(table("off1"))},
-              "rapid loss": {"CNN, slope": np.array(rapid), "Logistic on SIE": auroc(table("rile_w10_off1"))}}
-    lines = ["# Slope network scored as a classifier (test AUROC, median)\n", "| tail | model | AUROC | networks or splits |", "|---|---|---|---|"]
-    lines += [f"| {tail} | {k} | {np.nanmedian(v):.3f} | {np.size(v)} |" for tail, rows in scores.items() for k, v in rows.items()]
-    lines.append("\nNo network was trained on the rapid loss label, so that row is missing by design.")
-    out = paths.RESULTS_DIR / "regression" / "off1_aux" / "slope_or_label_summary.md"
-    out.write_text("\n".join(lines) + "\n")
-    print("\n".join(lines))
-    return aies.fig_slope_or_label(scores), "aies_slope_or_label.png"
+    logit = lambda tag: table(tag)["metric_value"].sel(metric="AUROC", model="logit_sie_anom").values
+    lines = ["# CNN with a slope output scored as a classifier (test AUROC, median)\n", "| tail | model | AUROC |", "|---|---|---|",
+             f"| slowdown | CNN, slope output | {np.median(slow):.3f} |", f"| slowdown | logistic regression on SIE | {np.median(logit('off1')):.3f} |",
+             f"| rapid ice loss | CNN, slope output | {np.median(rapid):.3f} |", f"| rapid ice loss | logistic regression on SIE | {np.median(logit('rile_w10_off1')):.3f} |"]
+    (paths.RESULTS_DIR / "regression" / "off1_aux" / "slope_or_label_summary.md").write_text("\n".join(lines) + "\n")
+    return np.array(slow), np.array(rapid)
 
 
-BUILDERS = {"fig3": fig3, "fig4": fig4, "fig5": fig5, "fig6": fig6, "slope": slope}
+def s1():
+    cnn = lambda tag: table(tag)["metric_value"].sel(metric="AUROC", model="cnn_median").values
+    rows = {"CNN, JJA SST map": cnn("off1"), "CNN, JJA SST map and September SIE": cnn("off1_aux"),
+            "CNN, JJA SST map south of 50°N and September SIE": cnn("off1_pacific"),
+            "CNN, JJA SST map and September SIE, slope output": slope_scores()[0],
+            "Logistic regression, September SIE": table("off1")["metric_value"].sel(metric="AUROC", model="logit_sie_anom").values}
+    return aies.fig_cnn_variants(rows), "aies_cnn_variants.png"
+
+
+def s6():
+    tails = {"slowdown": {w: table(f"slow_w{w}_off1") for w in LENGTHS},
+             "rapid ice loss": {w: table(f"rile_w{w}_off1") for w in LENGTHS}}
+    return aies.fig_tails(tails), "aies_tails.png"
+
+
+def _agreement(acc):
+    """Mean pattern correlation between the composite relevance maps of the individual networks."""
+    maps = np.stack(acc.lrp["TP"])
+    flat = maps.reshape(len(maps), -1)
+    c = np.corrcoef(flat[:, np.isfinite(flat).all(0)])
+    return float(c[np.triu_indices(len(c), 1)].mean())
+
+
+def _arctic_share(comp, north=65.0):
+    """Share of the absolute composite relevance poleward of ``north``, weighted by cell area."""
+    w = np.abs(comp["lrp"]) * np.cos(np.deg2rad(comp["lat"]))[:, None]
+    return float(np.nansum(w[comp["lat"] >= north]) / np.nansum(w))
+
+
+def s9():
+    import make_figure as mf
+    args = {"window t to t+9": ["--tag", "rel_base"], "window t+1 to t+10": ["--tag", "off1", "--trend-offset", "1"]}
+    accs = {k: mf.Data(mf.parse_args(v)).pass_over_splits()["acc"] for k, v in args.items()}
+    comps = {k: a.result("TP", normalise=False) for k, a in accs.items()}
+    fig, ratio = aies.fig_composite_before_after(*comps.values())
+    lines = ["# Composite relevance for correctly predicted slowdowns, SST-map CNN on the two windows\n",
+             "| | agreement between networks (mean pattern correlation) | share of relevance north of 65N |", "|---|---|---|"]
+    lines += [f"| {k} | {_agreement(accs[k]):.2f} | {_arctic_share(comps[k]):.2f} |" for k in comps]
+    lines.append(f"\nRelevance amplitude (97th percentile) on the second window as a share of the first: {ratio:.2f}")
+    (OUT / "aies_fig3_composites.md").write_text("\n".join(lines) + "\n")
+    return fig, "aies_composites_two_windows.png"
+
+
+BUILDERS = {"fig3": fig3, "fig4": fig4, "fig5": fig5, "s1": s1, "s6": s6, "s9": s9, "s13": s13}
 
 
 def main():

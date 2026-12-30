@@ -8,7 +8,7 @@ BAND, DARK_BLUE, GREY = "#f1f1ef", "#00527f", "#5f5f5f"
 #: Aspect of the drawing (height / width), for sizing the panel.
 ASPECT = (492 - 44) / (1020 - 20)
 # letter: (title, x of the group's left edge)
-GROUPS = {"A": ("Inputs", 40), "C": ("Model", 395), "B": ("Output", 750)}
+GROUPS = {"A": ("Inputs, one or more", 40), "C": ("Model", 395), "B": ("Output", 750)}
 INPUTS = ["SST map, JJA", "Sea ice extent", "SST indices"]
 MODELS = ["CNN", "Logistic regression", "Linear regression"]
 OUTPUTS = ["Slowdown, yes or no", "Trend of SIE"]

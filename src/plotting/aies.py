@@ -12,7 +12,7 @@ from . import style as st
 from .style import plt
 
 INDEX_NAMES = {"arctic": "Arctic SST", "nino34": "Niño 3.4", "ipo": "IPO", "amo": "AMO"}
-LOGISTIC = {"logit_sie_anom": "SIE", "logit_arctic_sst": "Arctic SST", "logit_nino34": "Niño 3.4",
+LOGISTIC = {"logit_sie_anom": "SIE", "logit_arctic_sst": "Arctic SST index", "logit_nino34": "Niño 3.4",
             "logit_ipo": "IPO", "logit_amo": "AMO", "logit_sie_ipo": "SIE and IPO"}
 
 
@@ -63,69 +63,125 @@ def _cnn_row(stacked, label, metric="AUROC"):
     return (label, stacked["metric_value"].sel(metric=metric, model="cnn_median").values, True)
 
 
-def fig_skill_before_after(base_dt0: xr.Dataset, cnn_dt1: Dict[str, xr.Dataset], metric: str = "AUROC", xlim=(0.4, 0.9)):
+LOGISTIC_PAIRS = {"logit_sie_arctic": "SIE and Arctic SST index", "logit_sie_nino34": "SIE and Niño 3.4", "logit_sie_ipo": "SIE and IPO",
+                  "logit_sie_amo": "SIE and AMO"}
+REGIONS = {"arctic": "Arctic\n(north of 65°N)", "north_pacific": "North\nPacific", "tropical_pacific": "tropical\nPacific",
+           "north_atlantic": "North\nAtlantic"}
+C0, C1 = st.ORANGE, st.BLUE                       # window t to t+9, window t+1 to t+10
+
+
+def _auroc(tab, model):
+    return tab["metric_value"].sel(metric="AUROC", model=model).values
+
+
+def fig_models_two_windows(base_dt0: xr.Dataset, base_dt1: xr.Dataset, occlusion: Dict[str, xr.Dataset]):
     """
-    Test skill of the logistic regressions and the networks on the two trend windows.
+    (a) Test AUROC of the same models on the two trend windows; (b) change in the CNN's AUROC when one
+    region of the SST map is set to zero, for the CNN trained on each window.
 
     Args:
-        base_dt0: baselines table of the network on the window t to t+9.
-        cnn_dt1: {network label: baselines table} for the window t+1 to t+10; logistic rows come from the first.
+        base_dt0, base_dt1: baselines tables whose cnn_median row is the SST-map CNN on that window.
+        occlusion: {"window t to t+9": stack, "window t+1 to t+10": stack}, each with value(metric, region, split, run).
     """
-    left = _logistic_rows(base_dt0, metric) + [_cnn_row(base_dt0, "CNN, SST map", metric)]
-    first = next(iter(cnn_dt1.values()))
-    right = _logistic_rows(first, metric) + [_cnn_row(ds, lab, metric) for lab, ds in cnn_dt1.items()]
-    fig, axes = plt.subplots(1, 2, figsize=(13, 0.42 * max(len(left), len(right)) + 2.2), sharex=True)
-    for ax, rows, title in ((axes[0], left, "(a) window t to t+9"), (axes[1], right, "(b) window t+1 to t+10")):
-        _strip(ax, rows, xlim)
-        ax.set_title(title, loc="left", weight="bold")
-        ax.set_xlabel(f"{metric}, test members")
+    rows = [(f"Logistic regression, {lab}", m) for m, lab in LOGISTIC.items() if m != "logit_sie_ipo"] + [("CNN, JJA SST map", "cnn_median")]
+    rows = [r for r in rows if r[1] in base_dt0.model.values and r[1] in base_dt1.model.values]
+    fig, (ax, bx) = plt.subplots(1, 2, figsize=(14, 4.8), gridspec_kw=dict(width_ratios=[1.25, 1]))
+    for i, (_, m) in enumerate(rows):
+        v0, v1 = _auroc(base_dt0, m), _auroc(base_dt1, m)
+        ax.plot([np.nanmedian(v0), np.nanmedian(v1)], [i, i], color=st.MUTED, lw=1.5, zorder=2)
+        ax.scatter(v0, np.full(v0.size, i - 0.14), s=10, color=C0, alpha=0.35, zorder=3)
+        ax.scatter(v1, np.full(v1.size, i + 0.14), s=10, color=C1, alpha=0.35, zorder=3)
+        ax.scatter(np.nanmedian(v0), i, s=90, color=C0, edgecolor="k", linewidth=0.6, zorder=4, label="trend window t to t+9" if i == 0 else None)
+        ax.scatter(np.nanmedian(v1), i, s=90, color=C1, edgecolor="k", linewidth=0.6, zorder=4, label="trend window t+1 to t+10" if i == 0 else None)
+    ax.axvline(0.5, color=st.INK, ls=":", lw=1)
+    ax.set_yticks(range(len(rows)))
+    ax.set_yticklabels([r[0] for r in rows])
+    ax.invert_yaxis()
+    ax.set_xlabel("AUROC, test members")
+    ax.legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.16), ncol=2)
+    ax.set_title("(a)", loc="left", weight="bold")
+    st.tidy(ax, "x")
+    regions = list(REGIONS)
+    width = 0.8 / len(occlusion)
+    for i, ((lab, stack), c) in enumerate(zip(occlusion.items(), (C0, C1))):
+        v = stack["value"].sel(metric="AUROC")
+        d = (v.sel(region=regions) - v.sel(region="none")).stack(s=("split", "run")).values          # (region, n)
+        xs = np.arange(len(regions)) + (i - (len(occlusion) - 1) / 2) * width
+        bx.bar(xs, np.nanmedian(d, axis=1), width=width * 0.9, color=c, alpha=0.85, label=f"CNN trained on {lab}")
+        for j in range(len(regions)):
+            bx.scatter(xs[j] + np.random.default_rng(j).uniform(-0.3, 0.3, d.shape[1]) * width, d[j], s=6, color=c, alpha=0.35, zorder=3)
+    bx.axhline(0, color=st.MUTED, lw=0.8)
+    bx.set_xticks(range(len(regions)))
+    bx.set_xticklabels([REGIONS[r] for r in regions])
+    bx.set_ylabel("change in AUROC when the region\nof the SST map is set to zero")
+    bx.legend(frameon=False, loc="lower right")
+    bx.set_title("(b)", loc="left", weight="bold")
+    st.tidy(bx)
     fig.tight_layout()
     return fig
 
 
-def fig_what_adds(resid: Dict[int, xr.Dataset], tails: Dict[str, Dict[int, xr.Dataset]], sets: Sequence[str] = ("arctic", "nino34", "ipo", "amo")):
+def fig_inputs(base_dt1: xr.Dataset, resid: Dict[int, xr.Dataset], sets: Sequence[str] = ("arctic", "nino34", "ipo", "amo")):
     """
-    (a) R² each index adds to SIE alone, for each trend length; (b, c) AUROC against trend length for
-    slowdowns and rapid ice loss.
-
-    Args:
-        resid: {trend length: residual_skill dataset}.
-        tails: {"slowdown" | "rapid loss": {trend length: baselines table}}.
+    Which inputs carry information about the ten-year trend that starts one year after the input year.
+    (a) test AUROC of logistic regression for each input alone and for SIE with one SST index;
+    (b) R² each SST index adds to linear regression on SIE alone, for 10, 5 and 3 year trends.
     """
-    fig, axes = plt.subplots(1, 3, figsize=(16, 4.8), gridspec_kw=dict(width_ratios=[1.25, 1, 1]))
-    ax = axes[0]
+    single = {m: f"{lab}" for m, lab in LOGISTIC.items() if m != "logit_sie_ipo"}
+    rows = [(lab, _auroc(base_dt1, m), False) for m, lab in {**single, **LOGISTIC_PAIRS}.items() if m in base_dt1.model.values]
+    fig, (ax, bx) = plt.subplots(1, 2, figsize=(14, 5), gridspec_kw=dict(width_ratios=[1, 1.15]))
+    _strip(ax, rows, (0.45, 0.8))
+    ax.axvline(float(np.nanmedian(rows[0][1])), color=st.BLUE, lw=1, ls="--", zorder=1)
+    ax.axhline(len(single) - 0.5, color=st.GRID, lw=1)
+    ax.set_xlabel("AUROC, test members")
+    ax.set_title("(a) logistic regression, slowdown yes or no", loc="left", weight="bold")
     lengths = sorted(resid, reverse=True)
     width = 0.8 / len(lengths)
     for i, w in enumerate(lengths):
         ds = resid[w]
         d = (ds["r2_sie_plus"].sel(timing="onset", set=list(sets)) - ds["r2_sie"]).values          # (set, split)
         xs = np.arange(len(sets)) + (i - (len(lengths) - 1) / 2) * width
-        col = st.CATEGORICAL[i]
         for j in range(len(sets)):
-            ax.scatter(np.full(d.shape[1], xs[j]), d[j], s=10, color=col, alpha=0.45, zorder=3)
-        ax.bar(xs, np.nanmedian(d, axis=1), width=width * 0.9, color=col, alpha=0.75,
-               label=f"{w} yr trend (SIE alone {float(ds['r2_sie'].median()):.3f})")
-    ax.axhline(0, color=st.MUTED, lw=0.7)
-    ax.set_xticks(range(len(sets)))
-    ax.set_xticklabels([INDEX_NAMES.get(s, s) for s in sets])
-    ax.set_ylabel("R² added to SIE alone, test members")
-    ax.set_title("(a) what each index adds", loc="left", weight="bold")
-    ax.legend(frameon=False, fontsize=10)
-    st.tidy(ax)
-    for ax, (tail, tables), lab in zip(axes[1:], tails.items(), "bc"):
+            bx.scatter(np.full(d.shape[1], xs[j]), d[j], s=10, color=st.CATEGORICAL[i], alpha=0.45, zorder=3)
+        bx.bar(xs, np.nanmedian(d, axis=1), width=width * 0.9, color=st.CATEGORICAL[i], alpha=0.75,
+               label=f"{w}-year trend (SIE alone: R² = {float(ds['r2_sie'].median()):.3f})")
+    bx.axhline(0, color=st.MUTED, lw=0.7)
+    bx.set_xticks(range(len(sets)))
+    bx.set_xticklabels([INDEX_NAMES.get(s, s) for s in sets])
+    bx.set_ylabel("R² added to SIE alone, test members")
+    bx.set_title("(b) linear regression, trend", loc="left", weight="bold")
+    bx.legend(frameon=False, fontsize=11)
+    st.tidy(bx)
+    fig.tight_layout()
+    return fig
+
+
+def fig_tails(tails: Dict[str, Dict[int, xr.Dataset]]):
+    """Test AUROC of logistic regression against trend length, for slowdowns and for rapid ice loss."""
+    fig, axes = plt.subplots(1, 2, figsize=(11, 4.4), sharey=True)
+    for ax, (tail, tables), lab in zip(axes, tails.items(), "ab"):
         ws = sorted(tables)
         for i, (m, name) in enumerate(LOGISTIC.items()):
             if all(m in tables[w].model.values for w in ws):
-                v = [float(np.nanmedian(tables[w]["metric_value"].sel(metric="AUROC", model=m).values)) for w in ws]
-                ax.plot(ws, v, marker="o", lw=2.4 if m == "logit_sie_anom" else 1.4, color=st.INK if m == "logit_sie_anom" else st.CATEGORICAL[(i - 1) % len(st.CATEGORICAL)], label=name)
+                v = [float(np.nanmedian(_auroc(tables[w], m))) for w in ws]
+                first = m == "logit_sie_anom"
+                ax.plot(ws, v, marker="o", lw=2.4 if first else 1.4, color=st.INK if first else st.CATEGORICAL[(i - 1) % len(st.CATEGORICAL)], label=name)
         ax.axhline(0.5, color=st.INK, ls=":", lw=1)
         ax.set_xticks(ws)
         ax.set_xlabel("trend length (years)")
-        ax.set_ylim(0.48, 0.70)
         ax.set_title(f"({lab}) {tail}", loc="left", weight="bold")
         st.tidy(ax)
-    axes[1].set_ylabel("AUROC, test members")
-    axes[2].legend(frameon=False, fontsize=10, ncol=2)
+    axes[0].set_ylabel("AUROC, test members")
+    axes[1].legend(frameon=False, fontsize=10, ncol=2)
+    fig.tight_layout()
+    return fig
+
+
+def fig_cnn_variants(rows: Dict[str, np.ndarray], xlim=(0.45, 0.8)):
+    """Test AUROC for slowdowns of each CNN configuration on the window t+1 to t+10, beside logistic regression on SIE."""
+    fig, ax = plt.subplots(figsize=(9, 0.55 * len(rows) + 1.4))
+    _strip(ax, [(k, np.asarray(v), k.startswith("CNN")) for k, v in rows.items()], xlim)
+    ax.set_xlabel("AUROC, test members")
     fig.tight_layout()
     return fig
 
@@ -147,10 +203,10 @@ def fig_observations(ds: xr.Dataset, predictor: str = "logit_sie_anom"):
             ax.axvspan(unknown.min() - 0.5, unknown.max() + 0.5, color=st.GRID, alpha=0.45, zorder=0)
     ax = axes[0]
     if "cnn_vote_fraction" in ds:
-        ax.bar(years, ds["cnn_vote_fraction"].values, width=0.7, color="#8b1a1a", alpha=0.5, zorder=2, label="share of networks voting slowdown")
+        ax.bar(years, ds["cnn_vote_fraction"].values, width=0.7, color="#8b1a1a", alpha=0.5, zorder=2, label="share of the 45 CNNs predicting a slowdown")
     ax.fill_between(years, np.nanmin(p, 0), np.nanmax(p, 0), color=st.BLUE, alpha=0.2, lw=0)
-    ax.plot(years, np.nanmedian(p, 0), color=st.BLUE, lw=2, zorder=3, label="logistic regression on SIE")
-    ax.axhline(base, color=st.INK, ls="--", lw=0.8, label=f"base rate {base:.2f}")
+    ax.plot(years, np.nanmedian(p, 0), color=st.BLUE, lw=2, zorder=3, label="logistic regression on September SIE (median and range of 9 fits)")
+    ax.axhline(base, color=st.INK, ls="--", lw=0.8, label=f"frequency of slowdowns in CESM2-LE ({base:.2f})")
     ax.set_ylim(0, 1.02)
     ax.set_ylabel("probability of a slowdown\nin t+1 to t+10")
     ax.legend(frameon=False, loc="upper right", fontsize=11)
@@ -164,21 +220,5 @@ def fig_observations(ds: xr.Dataset, predictor: str = "logit_sie_anom"):
     ax.set_xlabel("input year t")
     ax.set_title("(b)", loc="left", weight="bold")
     st.tidy(ax)
-    fig.tight_layout()
-    return fig
-
-
-def fig_slope_or_label(scores: Dict[str, Dict[str, np.ndarray]], xlim=(0.4, 0.8)):
-    """
-    AUROC for slowdowns and rapid ice loss from a network that predicts the label and one that predicts the slope.
-
-    Args:
-        scores: {"slowdown" | "rapid loss": {row label: AUROC values}}.
-    """
-    fig, axes = plt.subplots(1, 2, figsize=(12, 3.4), sharex=True)
-    for ax, (tail, rows), lab in zip(axes, scores.items(), "ab"):
-        _strip(ax, [(k, np.asarray(v), k.startswith("CNN")) for k, v in rows.items()], xlim)
-        ax.set_title(f"({lab}) {tail}", loc="left", weight="bold")
-        ax.set_xlabel("AUROC, test members")
     fig.tight_layout()
     return fig
