@@ -20,11 +20,15 @@ Edit here, never in sync_figures.sh. scripts/make_figures.py reads this.
 
 OFF1 = ["--trend-offset", "1"]                 # offset labels (window t+1 … t+10, onsets ≤ 2029)
 CNN = ["--tag", "off1_aux"]                    # the paper's final CNN configuration
-ALL_TAGS = ["--occlusion-tags", "off1", "off1_aux", "off1_pacific", "rel_base", "cnn_sstmap-sie_slowdown_dt0", "rel_openwater", "rel_lag1"]   # experiment 2 as rerun on 29 December (rel_aux was the frozen-input run)
+ALL_TAGS = ["--occlusion-tags", "rel_base", "off1", "off1_aux", "off1_pacific"]   # experiments 3, 7, 8, 9 (numbering of 30 December)
 
 MAIN = {
     "fig_1.pdf":               dict(kind="make_figure", ids=["1"],  args=OFF1, needs="offset labels"),
     "fig_2.pdf":               dict(kind="make_figure", ids=["2"],  args=CNN + OFF1, needs="off1_aux LRP (run_postprocess)"),
+    "fig_2_cnn_sstmap_slowdown_dt1.pdf": dict(kind="make_figure", ids=["2"], args=["--tag", "off1", "--suffix", "_off1"] + OFF1, needs="off1 LRP (done in September)"),
+    "xai_compare_cnn_sstmap_slowdown_dt0.png": dict(kind="diagnostic", src="xai_compare_rel_base.png", needs="05b --tag rel_base (experiment 18 on experiment 1)"),
+    "fig_2_cnn_sstmap_slowdown_dt0.pdf": dict(kind="make_figure", ids=["2"], args=["--tag", "rel_base", "--suffix", "_rel_base"], needs="rel_base LRP (done in September)"),
+    "fig_2_cnn_sstmap-sie_slowdown_dt0.pdf": dict(kind="make_figure", ids=["2"], args=["--tag", "cnn_sstmap-sie_slowdown_dt0", "--suffix", "_cnn_sstmap-sie_slowdown_dt0"], needs="05_cesm2le_lrp --tag cnn_sstmap-sie_slowdown_dt0"),
     "fig_S5.pdf":              dict(kind="make_figure", ids=["S5"], args=["--baselines-tag", "off1_pacific", "--tag", "off1_pacific"] + OFF1,
                                     needs="07 --tag off1_pacific (run_retrain) — the CNN row is the extra-Arctic network; off1/off1_aux rows via the baselines table"),
     "fig_occlusion.pdf":       dict(kind="make_figure", ids=["occlusion"], args=ALL_TAGS, needs="08_occlusion for off1 tags"),
