@@ -9,7 +9,7 @@ BAND, DARK_BLUE, GREY = "#f1f1ef", "#00527f", "#5f5f5f"
 ASPECT = (492 - 44) / (1020 - 20)
 # letter: (title, x of the group's left edge)
 GROUPS = {"A": ("Inputs, one or more", 40), "C": ("Model", 395), "B": ("Output", 750)}
-INPUTS = ["SST map, JJA", "Sea ice extent", "SST indices"]
+INPUTS = ["SST map, JJA", "SIE, SEP", "SST indices, JJA"]
 MODELS = ["CNN", "Logistic regression", "Linear regression"]
 OUTPUTS = ["Slowdown, yes or no", "Trend of SIE"]
 DELTA_T = ["0 yr", "1 yr", "2 yr"]

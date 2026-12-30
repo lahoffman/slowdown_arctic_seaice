@@ -64,3 +64,23 @@ def save(fig, out_png, dpi: int = 200) -> None:
     fig.savefig(out_png, dpi=dpi)
     plt.close(fig)
     print(f"  figure → {out_png}")
+
+
+def larger_text(delta: float = 3):
+    """Decorator: draw the figure with every font size raised by ``delta`` points."""
+    import functools
+    from matplotlib.font_manager import FontProperties
+    keys = ("font.size", "axes.titlesize", "axes.labelsize", "xtick.labelsize", "ytick.labelsize", "legend.fontsize")
+
+    def wrap(func):
+        @functools.wraps(func)
+        def inner(*args, **kwargs):
+            base = plt.rcParams["font.size"]
+            sizes = {}
+            for k in keys:
+                v = plt.rcParams[k]
+                sizes[k] = (v if isinstance(v, (int, float)) else FontProperties(size=v).get_size_in_points() * base / 10.0) + delta
+            with plt.rc_context(sizes):
+                return func(*args, **kwargs)
+        return inner
+    return wrap

@@ -14,10 +14,11 @@ LABELS = {"lrp_z": "LRP-z", "lrp_epsilon": "LRP-ε", "lrp_a2b1": "LRP-α2β1", "
 REG = {"arctic": "Arctic", "north_pacific": "N. Pacific", "tropical_pacific": "trop. Pacific", "north_atlantic": "N. Atlantic"}
 
 
+@st.larger_text(4)
 def plot_xai_compare(comps: dict, row: dict, area: dict, lat, lon, out_png):
     """Top: TP-composite relevance per method (normalised). Bottom: region share of |relevance| per method vs area share and occlusion ΔAUROC."""
-    ms = list(comps); n = len(ms); ncol = min(4, n); nrow = int(np.ceil(n / ncol))
-    fig = plt.figure(figsize=(4.6 * ncol, 2.6 * nrow + 4.2))
+    ms = list(comps); n = len(ms); ncol = 2 if n == 4 else min(4, n); nrow = int(np.ceil(n / ncol))        # four methods: a 2 by 2 square of maps
+    fig = plt.figure(figsize=(max(7.0 * ncol, 14), 4.0 * nrow + 6.0))
     gs = fig.add_gridspec(nrow + 1, ncol, height_ratios=[1] * nrow + [1.5])
     for i, m in enumerate(ms):
         ax = maps.map_axes(fig, gs[i // ncol, i % ncol])
@@ -28,20 +29,18 @@ def plot_xai_compare(comps: dict, row: dict, area: dict, lat, lon, out_png):
     for i, m in enumerate(ms):
         ax.bar(x + (i - n / 2) * w, [row["share"][m][r] for r in regs], width=w * 0.95,
                color=st.CATEGORICAL[i % len(st.CATEGORICAL)], label=LABELS.get(m, m))
-    ax.scatter(x, [area[r] for r in regs], marker="_", s=600, color=st.INK, zorder=4, label="area share (uniform relevance)")
-    ax.set_xticks(x); ax.set_xticklabels([REG.get(r, r) for r in regs]); ax.set_ylabel("share of |relevance| (TP composite)")
+    ax.scatter(x, [area[r] for r in regs], marker="_", s=600, color=st.INK, zorder=4, label="share of ocean area")
+    ax.set_xticks(x); ax.set_xticklabels([REG.get(r, r) for r in regs]); ax.set_ylabel("share of absolute relevance")
     if row.get("occ"):
         ax2 = ax.twinx()
         ax2.scatter(x, [row["occ"].get(r, np.nan) for r in regs], marker="D", s=70, color=st.C_EVENT, zorder=5,
-                    label="occlusion ΔAUROC")
-        ax2.axhline(0, color=st.MUTED, lw=0.7); ax2.set_ylabel("ΔAUROC when region is zeroed", color=st.C_EVENT)
+                    label="change in AUROC, region set to zero")
+        ax2.axhline(0, color=st.MUTED, lw=0.7); ax2.set_ylabel("change in AUROC when the\nregion is set to zero", color=st.C_EVENT)
         h1, l1 = ax.get_legend_handles_labels(); h2, l2 = ax2.get_legend_handles_labels()
-        ax.legend(h1 + h2, l1 + l2, frameon=False, ncol=4, fontsize=plt.rcParams["legend.fontsize"] - 1,
-                  loc="upper center", bbox_to_anchor=(0.5, -0.18))
+        ax.legend(h1 + h2, l1 + l2, frameon=False, ncol=3, loc="upper center", bbox_to_anchor=(0.5, -0.14))
     else:
-        ax.legend(frameon=False, ncol=4, fontsize=plt.rcParams["legend.fontsize"] - 1, loc="upper center", bbox_to_anchor=(0.5, -0.18))
-    ax.set_title(f"({'abcdefghij'[n]}) where each method places relevance vs what occlusion says the model uses "
-                 f"(split {row['split']}, seed {row['run']})", loc="left", weight="bold")
+        ax.legend(frameon=False, ncol=3, loc="upper center", bbox_to_anchor=(0.5, -0.14))
+    ax.set_title(f"({'abcdefghij'[n]})", loc="left", weight="bold")
     st.tidy(ax)
     fig.tight_layout()
     if out_png is None:

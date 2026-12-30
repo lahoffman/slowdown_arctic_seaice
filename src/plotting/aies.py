@@ -45,7 +45,7 @@ def _strip(ax, rows, xlim):
         jitter = np.random.default_rng(i).uniform(-0.15, 0.15, v.size)
         ax.scatter(v, i + jitter, s=18, color=st.BLUE if is_cnn else st.MUTED, alpha=0.8, zorder=3)
         ax.plot([np.nanmedian(v)] * 2, [i - 0.3, i + 0.3], color=st.INK, lw=2, zorder=4)
-        ax.text(xlim[1], i, f" {np.nanmedian(v):.2f}", va="center", ha="left", fontsize=11)
+        ax.text(xlim[1], i, f" {np.nanmedian(v):.2f}", va="center", ha="left", fontsize=plt.rcParams["font.size"] - 1)
     ax.axvline(0.5, color=st.INK, ls=":", lw=1)
     ax.set_yticks(range(len(rows)))
     ax.set_yticklabels([r[0] for r in rows])
@@ -74,6 +74,7 @@ def _auroc(tab, model):
     return tab["metric_value"].sel(metric="AUROC", model=model).values
 
 
+@st.larger_text(4)
 def fig_models_two_windows(base_dt0: xr.Dataset, base_dt1: xr.Dataset, occlusion: Dict[str, xr.Dataset]):
     """
     (a) Test AUROC of the same models on the two trend windows; (b) change in the CNN's AUROC when one
@@ -85,7 +86,7 @@ def fig_models_two_windows(base_dt0: xr.Dataset, base_dt1: xr.Dataset, occlusion
     """
     rows = [(f"Logistic regression, {lab}", m) for m, lab in LOGISTIC.items() if m != "logit_sie_ipo"] + [("CNN, JJA SST map", "cnn_median")]
     rows = [r for r in rows if r[1] in base_dt0.model.values and r[1] in base_dt1.model.values]
-    fig, (ax, bx) = plt.subplots(1, 2, figsize=(14, 4.8), gridspec_kw=dict(width_ratios=[1.25, 1]))
+    fig, (ax, bx) = plt.subplots(1, 2, figsize=(16, 6.2), gridspec_kw=dict(width_ratios=[1.25, 1]))
     for i, (_, m) in enumerate(rows):
         v0, v1 = _auroc(base_dt0, m), _auroc(base_dt1, m)
         ax.plot([np.nanmedian(v0), np.nanmedian(v1)], [i, i], color=st.MUTED, lw=1.5, zorder=2)
@@ -98,7 +99,7 @@ def fig_models_two_windows(base_dt0: xr.Dataset, base_dt1: xr.Dataset, occlusion
     ax.set_yticklabels([r[0] for r in rows])
     ax.invert_yaxis()
     ax.set_xlabel("AUROC, test members")
-    ax.legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.16), ncol=2)
+    ax.legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.18), ncol=2)
     ax.set_title("(a)", loc="left", weight="bold")
     st.tidy(ax, "x")
     regions = list(REGIONS)
@@ -114,30 +115,31 @@ def fig_models_two_windows(base_dt0: xr.Dataset, base_dt1: xr.Dataset, occlusion
     bx.set_xticks(range(len(regions)))
     bx.set_xticklabels([REGIONS[r] for r in regions])
     bx.set_ylabel("change in AUROC when the region\nof the SST map is set to zero")
-    bx.legend(frameon=False, loc="lower right")
+    bx.legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.2), ncol=1)
     bx.set_title("(b)", loc="left", weight="bold")
     st.tidy(bx)
     fig.tight_layout()
     return fig
 
 
+@st.larger_text(4)
 def fig_inputs(base_dt1: xr.Dataset, resid: Dict[int, xr.Dataset], occlusion: xr.Dataset = None,
                sets: Sequence[str] = ("arctic", "nino34", "ipo", "amo")):
     """
     Which inputs carry information about the ten-year trend that starts one year after the input year.
     (a) test AUROC of logistic regression for each input alone and for SIE with one SST index, and of the
         CNN with the JJA SST map (the cnn_median row of ``base_dt1``);
-    (b) R² each SST index adds to linear regression on SIE alone, for 10, 5 and 3 year trends;
-    (c) with ``occlusion``: change in the CNN's AUROC when one region of the SST map is set to zero.
+    (b) R² of linear regression on SIE alone, for 10, 5 and 3 year trends;
+    (c) R² each SST index adds to (b), for the longest trend only;
+    (d) with ``occlusion``: change in the CNN's AUROC when one region of the SST map is set to zero.
     """
     single = {m: f"{lab}" for m, lab in LOGISTIC.items() if m != "logit_sie_ipo"}
     rows = [(lab, _auroc(base_dt1, m), False) for m, lab in {**single, **LOGISTIC_PAIRS}.items() if m in base_dt1.model.values]
     n_logistic = len(rows)
     if "cnn_median" in base_dt1.model.values:
         rows.append(("CNN, JJA SST map", _auroc(base_dt1, "cnn_median"), True))
-    ncol = 3 if occlusion is not None else 2
-    fig, axes = plt.subplots(1, ncol, figsize=(7 * ncol, 5.2), gridspec_kw=dict(width_ratios=[1, 1.15, 0.8][:ncol]))
-    ax, bx = axes[0], axes[1]
+    fig, axes = plt.subplots(2, 2, figsize=(17, 13), gridspec_kw=dict(width_ratios=[1.15, 1]))
+    ax, bx, cx, dx = axes[0, 0], axes[0, 1], axes[1, 0], axes[1, 1]
     _strip(ax, rows, (0.45, 0.8))
     ax.axvline(float(np.nanmedian(rows[0][1])), color=st.MUTED, lw=1, ls="--", zorder=1)
     for y in (len(single) - 0.5, n_logistic - 0.5):
@@ -145,35 +147,44 @@ def fig_inputs(base_dt1: xr.Dataset, resid: Dict[int, xr.Dataset], occlusion: xr
     ax.set_xlabel("AUROC, test members")
     ax.set_title("(a) slowdown yes or no", loc="left", weight="bold")
     lengths = sorted(resid, reverse=True)
-    width = 0.8 / len(lengths)
-    for i, w in enumerate(lengths):
-        ds = resid[w]
-        d = (ds["r2_sie_plus"].sel(timing="onset", set=list(sets)) - ds["r2_sie"]).values          # (set, split)
-        xs = np.arange(len(sets)) + (i - (len(lengths) - 1) / 2) * width
-        for j in range(len(sets)):
-            bx.scatter(np.full(d.shape[1], xs[j]), d[j], s=10, color=st.CATEGORICAL[i], alpha=0.45, zorder=3)
-        bx.bar(xs, np.nanmedian(d, axis=1), width=width * 0.9, color=st.CATEGORICAL[i], alpha=0.75,
-               label=f"{w}-year trend (SIE alone: R² = {float(ds['r2_sie'].median()):.3f})")
+    colors = {w: st.CATEGORICAL[i] for i, w in enumerate(lengths)}
+    for i, w in enumerate(lengths):                                                                  # (b) SIE alone
+        v = np.asarray(resid[w]["r2_sie"].values).ravel()
+        bx.bar(i, np.nanmedian(v), width=0.6, color=colors[w], alpha=0.75)
+        bx.scatter(i + np.random.default_rng(i).uniform(-0.15, 0.15, v.size), v, s=22, color=colors[w], alpha=0.6, zorder=3)
     bx.axhline(0, color=st.MUTED, lw=0.7)
-    bx.set_xticks(range(len(sets)))
-    bx.set_xticklabels([INDEX_NAMES.get(s, s) for s in sets])
-    bx.set_ylabel("R² added to SIE alone, test members")
-    bx.set_title("(b) linear regression, trend", loc="left", weight="bold")
-    bx.legend(frameon=False, fontsize=11)
+    bx.set_xticks(range(len(lengths)))
+    bx.set_xticklabels([f"{w}-year trend" for w in lengths])
+    bx.set_ylabel("R², test members")
+    bx.set_title("(b) trend, linear regression on SIE alone", loc="left", weight="bold")
     st.tidy(bx)
+    w = max(lengths)                                                                                 # (c) added by each index, longest trend only
+    ds = resid[w]
+    d = (ds["r2_sie_plus"].sel(timing="onset", set=list(sets)) - ds["r2_sie"]).values              # (set, split)
+    cx.bar(range(len(sets)), np.nanmedian(d, axis=1), width=0.6, color=colors[w], alpha=0.75)
+    for j in range(len(sets)):
+        cx.scatter(j + np.random.default_rng(j).uniform(-0.15, 0.15, d.shape[1]), d[j], s=22, color=colors[w], alpha=0.6, zorder=3)
+    cx.axhline(0, color=st.MUTED, lw=0.7)
+    cx.set_xticks(range(len(sets)))
+    cx.set_xticklabels([INDEX_NAMES.get(s, s) for s in sets])
+    cx.set_ylabel("R² added to SIE alone, test members")
+    cx.set_title(f"(c) {w}-year trend, R² added by each SST index", loc="left", weight="bold")
+    st.tidy(cx)
     if occlusion is not None:
-        cx, regions = axes[2], list(REGIONS)
+        regions = list(REGIONS)
         v = occlusion["value"].sel(metric="AUROC")
         d = (v.sel(region=regions) - v.sel(region="none")).stack(s=("split", "run")).values          # (region, n)
-        cx.bar(range(len(regions)), np.nanmedian(d, axis=1), width=0.6, color=st.BLUE, alpha=0.85)
+        dx.bar(range(len(regions)), np.nanmedian(d, axis=1), width=0.6, color=st.BLUE, alpha=0.85)
         for j in range(len(regions)):
-            cx.scatter(j + np.random.default_rng(j).uniform(-0.2, 0.2, d.shape[1]), d[j], s=6, color=st.BLUE, alpha=0.35, zorder=3)
-        cx.axhline(0, color=st.MUTED, lw=0.8)
-        cx.set_xticks(range(len(regions)))
-        cx.set_xticklabels([REGIONS[r] for r in regions], fontsize=11)
-        cx.set_ylabel("change in the CNN's AUROC when the region\nof the SST map is set to zero")
-        cx.set_title("(c) CNN, JJA SST map", loc="left", weight="bold")
-        st.tidy(cx)
+            dx.scatter(j + np.random.default_rng(j).uniform(-0.2, 0.2, d.shape[1]), d[j], s=10, color=st.BLUE, alpha=0.35, zorder=3)
+        dx.axhline(0, color=st.MUTED, lw=0.8)
+        dx.set_xticks(range(len(regions)))
+        dx.set_xticklabels([REGIONS[r] for r in regions])
+        dx.set_ylabel("change in AUROC when the region\nof the SST map is set to zero")
+        dx.set_title("(d) CNN, JJA SST map", loc="left", weight="bold")
+        st.tidy(dx)
+    else:
+        dx.axis("off")
     fig.tight_layout()
     return fig
 
