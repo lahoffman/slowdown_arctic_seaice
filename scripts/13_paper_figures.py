@@ -5,16 +5,16 @@
 Reads results that already exist (no training, no regressions) and writes PNGs to
 results/figures/diagnostics/, where make_figures_aies.py picks them up under their manuscript names.
 
-  fig3  same models on the two trend windows, and region occlusion for the SST-map CNN      (Fig_3)
-  fig4  which inputs carry information, window t+1 to t+10                                   (Fig_4)
-  fig5  the observed record, logistic regression on SIE, OISST                               (Fig_5)
-  s1    the CNN configurations on the window t+1 to t+10                                     (Fig_S1)
-  s6    slowdowns and rapid ice loss against trend length                                    (Fig_S6)
-  s9    composite SST and relevance for the SST-map CNN on the two windows                   (Fig_S9)
-  s13   as fig5 with ERSSTv5                                                                 (Fig_S13)
+  inputs              which inputs carry information, window t+1 to t+10                      (Fig_3)
+  observations        the observed record, logistic regression on SIE, OISST                  (Fig_4)
+  composites          composite SST and relevance for the SST-map CNN on the two windows      (Fig_S7)
+  cnn_variants        the CNN configurations on the window t+1 to t+10                        (Fig_S9)
+  two_windows         same models on the two trend windows, and region occlusion              (Fig_S10)
+  tails               slowdowns and rapid ice loss against trend length                       (Fig_S11)
+  observations_ersst  as observations, with ERSSTv5                                           (Fig_S14)
 
   python scripts/13_paper_figures.py              # all
-  python scripts/13_paper_figures.py fig3 fig4
+  python scripts/13_paper_figures.py inputs observations
 """
 import argparse
 import sys
@@ -48,13 +48,13 @@ def occlusion(tag):
 
 
 def fig3():
+    resid = {w: xr.open_dataset(paths.RESULTS_DIR / "residual" / f"w{w}_off1" / "residual_skill.nc").load() for w in LENGTHS}
+    return aies.fig_inputs(table("off1"), resid, occlusion("off1")), "aies_inputs.png"
+
+
+def s14():
     occ = {lab: occlusion(tag) for lab, tag in WINDOWS.items()}
     return aies.fig_models_two_windows(table("rel_base"), table("off1"), occ), "aies_models_two_windows.png"
-
-
-def fig4():
-    resid = {w: xr.open_dataset(paths.RESULTS_DIR / "residual" / f"w{w}_off1" / "residual_skill.nc").load() for w in LENGTHS}
-    return aies.fig_inputs(table("off1"), resid), "aies_inputs.png"
 
 
 def _observations(product):
@@ -65,7 +65,7 @@ def _observations(product):
     return aies.fig_observations(xr.open_dataset(f).load())
 
 
-def fig5():
+def fig4():
     return _observations("oisst"), "aies_observations_oisst.png"
 
 
@@ -140,7 +140,8 @@ def s9():
     return fig, "aies_composites_two_windows.png"
 
 
-BUILDERS = {"fig3": fig3, "fig4": fig4, "fig5": fig5, "s1": s1, "s6": s6, "s9": s9, "s13": s13}
+BUILDERS = {"inputs": fig3, "observations": fig4, "composites": s9, "cnn_variants": s1, "two_windows": s14, "tails": s6,
+            "observations_ersst": s13}
 
 
 def main():

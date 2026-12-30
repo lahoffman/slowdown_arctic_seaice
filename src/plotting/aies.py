@@ -65,7 +65,7 @@ def _cnn_row(stacked, label, metric="AUROC"):
 
 LOGISTIC_PAIRS = {"logit_sie_arctic": "SIE and Arctic SST index", "logit_sie_nino34": "SIE and Niño 3.4", "logit_sie_ipo": "SIE and IPO",
                   "logit_sie_amo": "SIE and AMO"}
-REGIONS = {"arctic": "Arctic\n(north of 65°N)", "north_pacific": "North\nPacific", "tropical_pacific": "tropical\nPacific",
+REGIONS = {"arctic": "Arctic\n(> 65°N)", "north_pacific": "North\nPacific", "tropical_pacific": "tropical\nPacific",
            "north_atlantic": "North\nAtlantic"}
 C0, C1 = st.ORANGE, st.BLUE                       # window t to t+9, window t+1 to t+10
 
@@ -121,20 +121,29 @@ def fig_models_two_windows(base_dt0: xr.Dataset, base_dt1: xr.Dataset, occlusion
     return fig
 
 
-def fig_inputs(base_dt1: xr.Dataset, resid: Dict[int, xr.Dataset], sets: Sequence[str] = ("arctic", "nino34", "ipo", "amo")):
+def fig_inputs(base_dt1: xr.Dataset, resid: Dict[int, xr.Dataset], occlusion: xr.Dataset = None,
+               sets: Sequence[str] = ("arctic", "nino34", "ipo", "amo")):
     """
     Which inputs carry information about the ten-year trend that starts one year after the input year.
-    (a) test AUROC of logistic regression for each input alone and for SIE with one SST index;
-    (b) R² each SST index adds to linear regression on SIE alone, for 10, 5 and 3 year trends.
+    (a) test AUROC of logistic regression for each input alone and for SIE with one SST index, and of the
+        CNN with the JJA SST map (the cnn_median row of ``base_dt1``);
+    (b) R² each SST index adds to linear regression on SIE alone, for 10, 5 and 3 year trends;
+    (c) with ``occlusion``: change in the CNN's AUROC when one region of the SST map is set to zero.
     """
     single = {m: f"{lab}" for m, lab in LOGISTIC.items() if m != "logit_sie_ipo"}
     rows = [(lab, _auroc(base_dt1, m), False) for m, lab in {**single, **LOGISTIC_PAIRS}.items() if m in base_dt1.model.values]
-    fig, (ax, bx) = plt.subplots(1, 2, figsize=(14, 5), gridspec_kw=dict(width_ratios=[1, 1.15]))
+    n_logistic = len(rows)
+    if "cnn_median" in base_dt1.model.values:
+        rows.append(("CNN, JJA SST map", _auroc(base_dt1, "cnn_median"), True))
+    ncol = 3 if occlusion is not None else 2
+    fig, axes = plt.subplots(1, ncol, figsize=(7 * ncol, 5.2), gridspec_kw=dict(width_ratios=[1, 1.15, 0.8][:ncol]))
+    ax, bx = axes[0], axes[1]
     _strip(ax, rows, (0.45, 0.8))
-    ax.axvline(float(np.nanmedian(rows[0][1])), color=st.BLUE, lw=1, ls="--", zorder=1)
-    ax.axhline(len(single) - 0.5, color=st.GRID, lw=1)
+    ax.axvline(float(np.nanmedian(rows[0][1])), color=st.MUTED, lw=1, ls="--", zorder=1)
+    for y in (len(single) - 0.5, n_logistic - 0.5):
+        ax.axhline(y, color=st.GRID, lw=1)
     ax.set_xlabel("AUROC, test members")
-    ax.set_title("(a) logistic regression, slowdown yes or no", loc="left", weight="bold")
+    ax.set_title("(a) slowdown yes or no", loc="left", weight="bold")
     lengths = sorted(resid, reverse=True)
     width = 0.8 / len(lengths)
     for i, w in enumerate(lengths):
@@ -152,6 +161,19 @@ def fig_inputs(base_dt1: xr.Dataset, resid: Dict[int, xr.Dataset], sets: Sequenc
     bx.set_title("(b) linear regression, trend", loc="left", weight="bold")
     bx.legend(frameon=False, fontsize=11)
     st.tidy(bx)
+    if occlusion is not None:
+        cx, regions = axes[2], list(REGIONS)
+        v = occlusion["value"].sel(metric="AUROC")
+        d = (v.sel(region=regions) - v.sel(region="none")).stack(s=("split", "run")).values          # (region, n)
+        cx.bar(range(len(regions)), np.nanmedian(d, axis=1), width=0.6, color=st.BLUE, alpha=0.85)
+        for j in range(len(regions)):
+            cx.scatter(j + np.random.default_rng(j).uniform(-0.2, 0.2, d.shape[1]), d[j], s=6, color=st.BLUE, alpha=0.35, zorder=3)
+        cx.axhline(0, color=st.MUTED, lw=0.8)
+        cx.set_xticks(range(len(regions)))
+        cx.set_xticklabels([REGIONS[r] for r in regions], fontsize=11)
+        cx.set_ylabel("change in the CNN's AUROC when the region\nof the SST map is set to zero")
+        cx.set_title("(c) CNN, JJA SST map", loc="left", weight="bold")
+        st.tidy(cx)
     fig.tight_layout()
     return fig
 
@@ -172,8 +194,8 @@ def fig_tails(tails: Dict[str, Dict[int, xr.Dataset]]):
         ax.set_title(f"({lab}) {tail}", loc="left", weight="bold")
         st.tidy(ax)
     axes[0].set_ylabel("AUROC, test members")
-    axes[1].legend(frameon=False, fontsize=10, ncol=2)
-    fig.tight_layout()
+    fig.legend(*axes[1].get_legend_handles_labels(), frameon=False, fontsize=10, ncol=6, loc="lower center")
+    fig.tight_layout(rect=(0, 0.07, 1, 1))
     return fig
 
 

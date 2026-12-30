@@ -1,4 +1,4 @@
-# Composite relevance for correctly predicted slowdowns, experiments 3 and 7
+# Composite relevance for correctly predicted slowdowns, SST-map CNN on the two windows
 
 | | agreement between networks (mean pattern correlation) | share of relevance north of 65N |
 |---|---|---|

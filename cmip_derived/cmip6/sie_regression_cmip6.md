@@ -25,3 +25,6 @@ September, starting years from 1970. Forced response is the member mean. Test va
 | CESM2-LE | 100 | 1990 to 2030 | 0.46 | 0 yr after | 0.285 | 0.276 | 0.305 | 0.76 | 0.77 | 0.16 | yes |
 | CESM2-LE | 100 | 1990 to 2029 | 0.46 | 1 yr after | 0.076 | 0.083 | 0.065 | 0.62 | 0.63 | 0.16 | yes |
 | CESM2-LE | 100 | 1990 to 2028 | 0.46 | 2 yr after | 0.038 | 0.043 | 0.014 | 0.59 | 0.59 | 0.16 | yes |
+| UKCM2-0-LL | 21 | 1970 to 2004 | 0.63 | 0 yr after | 0.218 | 0.250 | 0.347 | 0.73 | 0.72 | 0.17 | yes |
+| UKCM2-0-LL | 21 | 1970 to 2004 | 0.63 | 1 yr after | 0.080 | 0.109 | 0.138 | 0.66 | 0.64 | 0.18 | yes |
+| UKCM2-0-LL | 21 | 1970 to 2004 | 0.63 | 2 yr after | 0.044 | 0.057 | 0.055 | 0.63 | 0.59 | 0.17 | yes |
