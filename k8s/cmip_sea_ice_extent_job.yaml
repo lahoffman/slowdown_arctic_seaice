@@ -1,6 +1,6 @@
-# Sea ice extent for every CMIP model in the bucket. One Kubernetes job per archive (cmip6 or cmip7).
+# Sea ice extent for every CMIP model in the bucket, then the extent regressions. One Kubernetes job per archive (cmip6 or cmip7).
 #
-#   kubectl create configmap cmip-sie-code --from-file=scripts/11_cmip_sea_ice_extent.py --dry-run=client -o yaml | kubectl apply -f -
+#   kubectl create configmap cmip-sie-code --from-file=scripts/11_cmip_sea_ice_extent.py --from-file=scripts/12_cmip_sie_regressions.py --dry-run=client -o yaml | kubectl apply -f -
 #   sed "s/ERA/cmip6/g" k8s/cmip_sea_ice_extent_job.yaml | kubectl apply -f -
 #   kubectl logs -f job/cmip-sie-cmip6
 #
@@ -20,8 +20,9 @@ spec:
           image: python:3.11-slim
           command: ["bash", "-c"]
           args:
-            - pip install -q numpy xarray netCDF4 s3fs &&
-              python -u /code/11_cmip_sea_ice_extent.py --era ERA --jobs 8 --scratch /scratch/work --out /scratch/out
+            - pip install -q numpy xarray netCDF4 s3fs matplotlib &&
+              python -u /code/11_cmip_sea_ice_extent.py --era ERA --jobs 8 --scratch /scratch/work --out /scratch/out &&
+              python -u /code/12_cmip_sie_regressions.py --era ERA --out /scratch/out
           envFrom:
             - secretRef:
                 name: arcticwatch-s3
