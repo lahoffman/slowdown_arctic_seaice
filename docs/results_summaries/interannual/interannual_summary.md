@@ -4,18 +4,18 @@
 
 | index | per-member corr median | 10–90 % across members | members with r > 0 | 30-yr running corr range (median member) |
 |---|---|---|---|---|
-| nino34 | -0.107 | -0.26 … +0.08 | 23/100 | -0.12 … -0.09 |
-| ipo | -0.157 | -0.31 … +0.04 | 16/100 | -0.16 … -0.12 |
-| arctic | -0.588 | -0.74 … -0.33 | 0/100 | -0.60 … -0.57 |
-| amo | -0.016 | -0.24 … +0.21 | 46/100 | -0.03 … +0.02 |
+| nino34 | -0.099 | -0.27 … +0.08 | 23/100 | -0.12 … -0.08 |
+| ipo | -0.147 | -0.32 … +0.04 | 17/100 | -0.16 … -0.12 |
+| arctic | -0.590 | -0.74 … -0.37 | 0/100 | -0.61 … -0.57 |
+| amo | -0.008 | -0.23 … +0.22 | 48/100 | -0.02 … +0.01 |
 
 Year-ahead regression, test R² of SIE(t) (median over 9 member-block splits):
 
 - persistence: **0.200**
-- persistence+nino34: **0.215** (Δ +0.015)
+- persistence+nino34: **0.216** (Δ +0.016)
 - persistence+ipo: **0.226** (Δ +0.026)
-- persistence+pacific: **0.229** (Δ +0.029)
-- persistence+arctic: **0.423** (Δ +0.223)
+- persistence+pacific: **0.228** (Δ +0.029)
+- persistence+arctic: **0.429** (Δ +0.229)
 
 ## 2. Onset year inside vs outside the trend window
 

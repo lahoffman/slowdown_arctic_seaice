@@ -6,12 +6,12 @@ Stage 2: residual ~ SST indices, test R² (median over splits). `onset` = JJA of
 
 | index set | R²(resid) onset | R²(resid) conc | ΔR² over SIE-only, onset | ΔR² over SIE-only, conc |
 |---|---|---|---|---|
-| arctic | +0.005 | +0.001 | +0.009 | +0.002 |
-| nino34 | +0.002 | +0.012 | +0.002 | +0.012 |
-| ipo | +0.003 | +0.003 | +0.002 | +0.003 |
-| amo | +0.002 | +0.003 | +0.003 | +0.004 |
-| pacific | +0.001 | +0.017 | +0.001 | +0.016 |
-| indices | +0.006 | +0.019 | +0.011 | +0.018 |
+| arctic | +0.004 | +0.001 | +0.009 | +0.002 |
+| nino34 | +0.001 | +0.012 | +0.002 | +0.014 |
+| ipo | +0.003 | +0.004 | +0.003 | +0.004 |
+| amo | +0.005 | +0.003 | +0.005 | +0.005 |
+| pacific | +0.001 | +0.016 | +0.001 | +0.015 |
+| indices | +0.006 | +0.017 | +0.010 | +0.016 |
 
 Negative R² = the fitted index set predicts the test residual worse than its mean.
 
@@ -25,12 +25,12 @@ Stage 2: residual ~ SST indices, test R² (median over splits). `onset` = JJA of
 
 | index set | R²(resid) onset | R²(resid) conc | ΔR² over SIE-only, onset | ΔR² over SIE-only, conc |
 |---|---|---|---|---|
-| arctic | +0.005 | +0.001 | +0.009 | +0.002 |
-| nino34 | +0.002 | +0.012 | +0.002 | +0.012 |
-| ipo | +0.003 | +0.003 | +0.003 | +0.004 |
-| amo | +0.002 | +0.003 | +0.004 | +0.004 |
-| pacific | +0.001 | +0.016 | +0.001 | +0.015 |
-| indices | +0.006 | +0.019 | +0.011 | +0.018 |
+| arctic | +0.004 | +0.001 | +0.009 | +0.002 |
+| nino34 | +0.001 | +0.013 | +0.003 | +0.014 |
+| ipo | +0.003 | +0.004 | +0.003 | +0.004 |
+| amo | +0.005 | +0.004 | +0.006 | +0.004 |
+| pacific | +0.001 | +0.016 | +0.002 | +0.015 |
+| indices | +0.006 | +0.017 | +0.011 | +0.017 |
 
 Negative R² = the fitted index set predicts the test residual worse than its mean.
 

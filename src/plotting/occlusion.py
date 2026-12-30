@@ -12,7 +12,8 @@ from .style import plt
 
 REGION_LABELS = {"arctic": "Arctic\n(>65°N)", "north_pacific": "North\nPacific", "tropical_pacific": "tropical\nPacific",
                  "north_atlantic": "North\nAtlantic", "not_arctic": "everything\nexcept Arctic"}
-TAG_LABELS = {"rel_base": "SST map", "rel_aux": "SST map + SIE scalar", "rel_openwater": "open-water SST + SIE",
+TAG_LABELS = {"rel_base": "SST map", "rel_aux": "SST map + SIE scalar (frozen)", "cnn_sstmap-sie_slowdown_dt0": "SST map + SIE scalar",
+              "rel_openwater": "open-water SST + SIE",
               "rel_lag1": "SST one year earlier + SIE", "rel_concurrent": "decade-mean SST + SIE"}
 
 

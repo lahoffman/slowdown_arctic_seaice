@@ -20,7 +20,7 @@ Edit here, never in sync_figures.sh. scripts/make_figures.py reads this.
 
 OFF1 = ["--trend-offset", "1"]                 # offset labels (window t+1 … t+10, onsets ≤ 2029)
 CNN = ["--tag", "off1_aux"]                    # the paper's final CNN configuration
-ALL_TAGS = ["--occlusion-tags", "off1", "off1_aux", "off1_pacific", "rel_base", "rel_aux", "rel_openwater", "rel_lag1"]
+ALL_TAGS = ["--occlusion-tags", "off1", "off1_aux", "off1_pacific", "rel_base", "cnn_sstmap-sie_slowdown_dt0", "rel_openwater", "rel_lag1"]   # experiment 2 as rerun on 29 December (rel_aux was the frozen-input run)
 
 MAIN = {
     "fig_1.pdf":               dict(kind="make_figure", ids=["1"],  args=OFF1, needs="offset labels"),
@@ -49,6 +49,7 @@ SUPPLEMENT = {
     "fig_S2.pdf":  dict(kind="make_figure", ids=["S2"], args=OFF1, needs="offset labels"),
     "fig_S3.pdf":  dict(kind="make_figure", ids=["S3"], args=[], needs="02_cesm2le_forced (done)"),
     "fig_S4.pdf":  dict(kind="make_figure", ids=["S4"], args=OFF1, needs="offset labels"),
+    "fig_S5_cnn_sstmap-sie_slowdown_dt0.pdf": dict(kind="make_figure", ids=["S5"], args=["--tag", "cnn_sstmap-sie_slowdown_dt0", "--suffix", "_cnn_sstmap-sie_slowdown_dt0"], needs="experiment 2 rerun (run_retrain)"),
     "fig_S5_cnn_sstmap-sie_slowdown_dt0_sie-frozen.pdf": dict(kind="make_figure", ids=["S5"], args=["--tag", "rel_aux", "--suffix", "_rel_aux"], needs="rel_aux (done)"),
     "fig_S6.pdf":  dict(kind="make_figure", ids=["S6"], args=CNN + OFF1, needs="off1_aux predictions"),
     "fig_S7.pdf":  dict(kind="make_figure", ids=["S7"], args=CNN + OFF1, needs="off1_aux predictions"),
@@ -67,6 +68,7 @@ SUPPLEMENT = {
     "ohc_sie_ledger_100_conc.png":    dict(kind="diagnostic", src="ohc_sie_ledger_100_JJA_conc.png", needs="09_ohc_ledger --concurrent (run_ohc2.sh)"),
     "ohc_sie_ledger_700.png":         dict(kind="diagnostic", src="ohc_sie_ledger_700_JJA.png", needs="09_ohc_ledger --depth 700 (run_ohc2.sh)"),
     "thickness_SEP_dt1_w10.png":     dict(kind="diagnostic", src="thickness_SEP_w10_off1.png", needs="09_thickness_maps (done)"),
+    "xai_compare_cnn_sstmap-sie_slowdown_dt0.png": dict(kind="diagnostic", src="xai_compare_cnn_sstmap-sie_slowdown_dt0.png", needs="05b --tag cnn_sstmap-sie_slowdown_dt0 (experiment 18)"),
     "xai_compare_cnn_sstmap-sie_slowdown_dt0_sie-frozen.png":        dict(kind="diagnostic", src="xai_compare_rel_aux.png", needs="05b --tag rel_aux (rerunning)"),
     "obs_predict_oisst.png":          dict(kind="diagnostic", src="obs_predict_w10_off1_oisst_linear.png", needs="10_obs_baseline_predict --product oisst (done)"),
     "obs_predict_ersst_sigmodel.png": dict(kind="diagnostic", src="obs_predict_w10_off1_ersst_linear_sigmodel.png", needs="10_obs_baseline_predict --label-sigma model"),

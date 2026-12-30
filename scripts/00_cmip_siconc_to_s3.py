@@ -11,6 +11,9 @@ NOT YET RUN. Start with --dry-run and check the printed tables.
 
   python scripts/00_cmip_siconc_to_s3.py --dry-run
   python scripts/00_cmip_siconc_to_s3.py --jobs 4
+
+Safe to rerun: members whose files are already whole in S3 are skipped, and each model ends with a
+line saying how many members are complete and which are missing.
 """
 import argparse
 import re
@@ -68,6 +71,25 @@ def all_paths(path_dict):
     return [p for v in path_dict.values() for p in (v if isinstance(v, list) else [v])]
 
 
+def s3_names(dest):
+    """File names already in an S3 folder."""
+    r = subprocess.run(["aws", "s3", "ls", dest + "/", "--endpoint-url", ENDPOINT], capture_output=True, text=True)
+    return [line.split()[-1] for line in r.stdout.splitlines() if line.strip().endswith(".nc")]
+
+
+def complete(names, member, era):
+    """True when one member's files run from January 1850 without a gap (and to December 2014 for CMIP6)."""
+    mine = [n for n in names if re.search(rf"(?<![0-9]){member}(?![0-9])", n)]
+    spans = sorted(tuple(map(int, re.search(r"(\d{6})-(\d{6})\.nc$", n).groups())) for n in mine
+                   if re.search(r"(\d{6})-(\d{6})\.nc$", n))
+    if not spans or len(spans) != len(mine) or spans[0][0] != 185001:
+        return False
+    for (_, end), (start, _) in zip(spans, spans[1:]):
+        if start != (end + 1 if end % 100 < 12 else end + 89):          # the month after `end`
+            return False
+    return era != "cmip6" or spans[-1][1] >= 201412
+
+
 def fetch(era, model, n_members, scratch, dry_run):
     """Sea ice concentration (chosen members) and cell area for one model."""
     scratch = Path(scratch) / era / model
@@ -82,8 +104,25 @@ def fetch(era, model, n_members, scratch, dry_run):
         cat.df = cat.df[cat.df[col].isin(keep)]
     members = sorted(set(cat.df[col]))
     print(f"\n{era} {model}: {len(members)} members\n  {members}", flush=True)
-    if not dry_run:
-        upload(all_paths(cat.to_path_dict()), f"{BUCKET}/{era}/mon/siconc/{model}")
+    dest = f"{BUCKET}/{era}/mon/siconc/{model}"
+    if not dry_run:                               # one member at a time, skipping members already whole in S3
+        have = s3_names(dest)
+        for m in members:
+            if complete(have, m, era):
+                continue
+            try:
+                one = ESGFCatalog().search(experiment_id="historical", variable_id="siconc", source_id=model,
+                                           **{col: m}, **ICE[era])
+                one.df = one.df[one.df[col] == m]
+                upload(all_paths(one.to_path_dict()), dest)
+            except Exception as e:
+                print(f"  {model} {m} FAILED: {str(e)[:300]}", flush=True)
+            shutil.rmtree(scratch, ignore_errors=True)
+            scratch.mkdir(parents=True, exist_ok=True)
+        have = s3_names(dest)
+        missing = [m for m in members if not complete(have, m, era)]
+        print(f"  {model}: {len(members) - len(missing)} of {len(members)} members complete in S3"
+              + (f". MISSING {missing}" if missing else ""), flush=True)
 
     try:                                          # cell area is often filed under another experiment
         area = ESGFCatalog().search(variable_id="areacello", source_id=model, **AREA[era])
