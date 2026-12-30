@@ -40,10 +40,14 @@ def strip(root):
     return root[5:] if root.startswith("s3://") else root
 
 
-def remove_forced(x):
-    """Member anomalies about the member mean, scaled so a small ensemble keeps its full variance."""
-    n = x.shape[0]
-    return (x - x.mean(axis=0, keepdims=True)) * np.sqrt(n / (n - 1))
+def remove_forced(x, group_size=0):
+    """Member anomalies about the member mean (per forcing group if given), scaled so a small ensemble keeps its full variance."""
+    out = np.empty_like(x, dtype=float)
+    step = group_size or x.shape[0]
+    for i in range(0, x.shape[0], step):
+        block = x[i:i + step]
+        out[i:i + step] = (block - block.mean(axis=0, keepdims=True)) * np.sqrt(len(block) / (len(block) - 1))
+    return out
 
 
 def window_trends(anom, years, onsets, offset, window):
@@ -91,15 +95,19 @@ def analyse(ds, start, end, window, month):
     """All numbers for one model: a list of rows, one per start of the trend window."""
     sie = ds["sie"].sel(month=month)
     years = sie["year"].values
-    keep = np.isfinite(sie.sel(year=slice(start, years.max())).values).all(axis=1)       # members with no gaps
-    raw = sie.values[keep][:, years >= start]
-    years = years[years >= start]
+    start = int(ds.attrs.get("analysis_start", start))                  # a file may bring its own period
+    cap = ds.attrs.get("last_window_start")
+    stop = int(cap) + window + 1 if cap is not None else int(years.max())
+    keep = np.isfinite(sie.sel(year=slice(start, stop)).values).all(axis=1)             # members with no gaps
+    use = (years >= start) & ((years <= int(cap) + window + 1) if cap is not None else True)    # years the analysis touches
+    raw = sie.values[keep][:, use]
+    years = years[use]
     n = raw.shape[0]
-    anom = remove_forced(raw)
+    anom = remove_forced(raw, int(ds.attrs.get("forcing_group_size", 0)))
     phi = float(np.corrcoef(anom[:, :-1].ravel(), anom[:, 1:].ravel())[0, 1])
     rows = []
     for k in OFFSETS:
-        last = min(end, years.max() - k - window + 1)
+        last = min(end, years.max() - k - window + 1) if cap is None else int(cap) - k
         onsets = np.arange(start, last + 1)
         x = anom[:, np.searchsorted(years, onsets)]
         y = window_trends(anom, years, onsets, k, window)
@@ -127,10 +135,10 @@ def write_outputs(rows, a, out):
              f"September, starting years from {a.start}. Forced response is the member mean. Test values hold out whole members "
              f"({FOLDS} folds, median). Expected R² comes from lag-one persistence alone. "
              "CESM2-LE for comparison: R² 0.276, 0.075, 0.040 and AUROC 0.77, 0.61.\n",
-             "| model | members | lag-one correlation | window starts | R², all | R², test | R², expected | AUROC, test | AUROC, all | slowdown share | main figure |",
-             "|---|---|---|---|---|---|---|---|---|---|---|"]
+             "| model | members | starting years | lag-one correlation | window starts | R², all | R², test | R², expected | AUROC, test | AUROC, all | slowdown share | main figure |",
+             "|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for r in rows:
-        lines.append(f"| {r['model']} | {r['members']} | {r['lag1']:.2f} | {r['offset']} yr after | {r['r2_all']:.3f} | {r['r2_test']:.3f} | "
+        lines.append(f"| {r['model']} | {r['members']} | {r['onsets']} | {r['lag1']:.2f} | {r['offset']} yr after | {r['r2_all']:.3f} | {r['r2_test']:.3f} | "
                      f"{r['r2_expected']:.3f} | {r['auroc_test']:.2f} | {r['auroc_all']:.2f} | {r['prevalence']:.2f} | "
                      f"{'yes' if r['members'] >= MIN_MEMBERS else 'no, under 10 members'} |")
     dropped = {r["model"]: r["dropped"] for r in rows if r["dropped"]}
@@ -146,9 +154,12 @@ def write_outputs(rows, a, out):
     marks = {0: "o", 1: "s", 2: "^"}
     models = sorted({r["model"] for r in rows if r["members"] >= MIN_MEMBERS})
     colors = dict(zip(models, plt.cm.tab10(np.arange(len(models)))))
+    colors.update({m: "k" for m in models if m in a.highlight})
     for r in rows:
         if r["members"] >= MIN_MEMBERS:
-            ax.scatter(r["r2_expected"], r["r2_all"], marker=marks[r["offset"]], color=colors[r["model"]], s=55, edgecolor="k", linewidth=0.5)
+            big = r["model"] in a.highlight
+            ax.scatter(r["r2_expected"], r["r2_all"], marker=marks[r["offset"]], color=colors[r["model"]], s=110 if big else 55,
+                       edgecolor="k", linewidth=0.5, zorder=4 if big else 3)
     top = max(max(r["r2_all"], r["r2_expected"]) for r in rows) * 1.15
     ax.plot([0, top], [0, top], color="0.5", lw=1, zorder=0)
     for m in models:
@@ -173,7 +184,9 @@ def main():
     p.add_argument("--month", type=int, default=9)
     p.add_argument("--out", default="cmip_derived")
     p.add_argument("--no-upload", action="store_true")
+    p.add_argument("--extra", nargs="*", default=[], help="local extent files of other models to add, same layout (for CESM2-LE)")
     a = p.parse_args()
+    a.highlight = []
 
     fs = storage(a.root, a.endpoint)
     derived = f"{strip(a.root)}/{a.era}/derived"
@@ -191,6 +204,14 @@ def main():
                 rows += analyse(ds.load(), a.start, a.end, a.window, a.month)
         except Exception as e:
             print(f"FAILED {Path(remote).name}: {type(e).__name__}: {e}", flush=True)
+    for extra in a.extra:
+        try:
+            with xr.open_dataset(extra) as ds:
+                new = analyse(ds.load(), a.start, a.end, a.window, a.month)
+            rows += new
+            a.highlight.append(new[0]["model"])
+        except Exception as e:
+            print(f"FAILED {extra}: {type(e).__name__}: {e}", flush=True)
     for f in write_outputs(rows, a, out):
         if not a.no_upload:
             fs.put(f, f"{derived}/{Path(f).name}")
