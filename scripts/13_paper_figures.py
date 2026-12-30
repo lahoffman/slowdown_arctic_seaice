@@ -37,14 +37,32 @@ def table(tag):
     return xr.open_dataset(BASE / tag / "baselines_all_splits.nc").load()
 
 
+def _agreement(acc):
+    """Mean pattern correlation between the composite relevance maps of the individual networks."""
+    maps = np.stack(acc.lrp["TP"])
+    flat = maps.reshape(len(maps), -1)
+    c = np.corrcoef(flat[:, np.isfinite(flat).all(0)])
+    return float(c[np.triu_indices(len(c), 1)].mean())
+
+
+def _arctic_share(comp, north=65.0):
+    """Share of the absolute composite relevance that lies poleward of ``north``, weighted by cell area."""
+    w = np.abs(comp["lrp"]) * np.cos(np.deg2rad(comp["lat"]))[:, None]
+    return float(np.nansum(w[comp["lat"] >= north]) / np.nansum(w))
+
+
 def fig3():
     import make_figure as mf
-    before = mf.Data(mf.parse_args(["--tag", "rel_base"])).pass_over_splits()["acc"].result("TP", normalise=False)
-    after = mf.Data(mf.parse_args(["--tag", "off1", "--trend-offset", "1"])).pass_over_splits()["acc"].result("TP", normalise=False)
-    fig, ratio = aies.fig_composite_before_after(before, after)
-    (OUT / "aies_fig3_composites.md").write_text(
-        f"Relevance amplitude (97th percentile of the composite) on window t+1 to t+10, as a share of window t to t+9: {ratio:.2f}\n")
-    print(f"  relevance amplitude after / before: {ratio:.2f}")
+    accs = {"window t to t+9": mf.Data(mf.parse_args(["--tag", "rel_base"])).pass_over_splits()["acc"],
+            "window t+1 to t+10": mf.Data(mf.parse_args(["--tag", "off1", "--trend-offset", "1"])).pass_over_splits()["acc"]}
+    comps = {k: a.result("TP", normalise=False) for k, a in accs.items()}
+    fig, ratio = aies.fig_composite_before_after(*comps.values())
+    lines = ["# Composite relevance for correctly predicted slowdowns, experiments 3 and 7\n",
+             "| | agreement between networks (mean pattern correlation) | share of relevance north of 65N |", "|---|---|---|"]
+    lines += [f"| {k} | {_agreement(accs[k]):.2f} | {_arctic_share(comps[k]):.2f} |" for k in comps]
+    lines.append(f"\nRelevance amplitude (97th percentile) on the second window as a share of the first: {ratio:.2f}")
+    (OUT / "aies_fig3_composites.md").write_text("\n".join(lines) + "\n")
+    print("\n".join(lines))
     return fig, "aies_fig3_composites.png"
 
 

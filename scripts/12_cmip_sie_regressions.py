@@ -185,8 +185,8 @@ def main():
     p.add_argument("--out", default="cmip_derived")
     p.add_argument("--no-upload", action="store_true")
     p.add_argument("--extra", nargs="*", default=[], help="local extent files of other models to add, same layout (for CESM2-LE)")
+    p.add_argument("--highlight", nargs="*", default=["CESM2-LE"], help="models drawn as larger black markers")
     a = p.parse_args()
-    a.highlight = []
 
     fs = storage(a.root, a.endpoint)
     derived = f"{strip(a.root)}/{a.era}/derived"
@@ -209,7 +209,6 @@ def main():
             with xr.open_dataset(extra) as ds:
                 new = analyse(ds.load(), a.start, a.end, a.window, a.month)
             rows += new
-            a.highlight.append(new[0]["model"])
         except Exception as e:
             print(f"FAILED {extra}: {type(e).__name__}: {e}", flush=True)
     for f in write_outputs(rows, a, out):

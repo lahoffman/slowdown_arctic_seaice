@@ -16,7 +16,8 @@ OCCLUSION = ["--occlusion-tags", "rel_base", "off1", "off1_aux", "off1_pacific"]
 
 MAIN = {
     "fig_1.pdf":         dict(kind="make_figure", ids=["1"], args=OFF1, needs="labels"),
-    "fig_2.png":         dict(kind="diagnostic", src="gmt_coupling_check.png", needs="experiment 1 (09_gmt_coupling_check.py)"),
+    # fig_2.png is drawn on the laptop by scripts/15_fig2_two_panels.py (it needs the CMIP table); this is its first panel alone
+    "gmt_coupling_check.png": dict(kind="diagnostic", src="gmt_coupling_check.png", needs="experiment 1 (09_gmt_coupling_check.py)"),
     "fig_3.png":         dict(kind="diagnostic", src="aies_fig3_composites.png", needs="13_paper_figures.py fig3 (experiments 3 and 7)"),
     "fig_occlusion.pdf": dict(kind="make_figure", ids=["occlusion"], args=OCCLUSION, needs="08_occlusion (experiments 3, 7, 8, 9)"),
     "fig_4.png":         dict(kind="diagnostic", src="aies_fig4_skill.png", needs="13_paper_figures.py fig4 (experiments 2, 3, 5, 7, 8, 9)"),
