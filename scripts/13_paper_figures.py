@@ -131,6 +131,13 @@ def _arctic_share(comp, north=65.0):
     return float(np.nansum(w[comp["lat"] >= north]) / np.nansum(w))
 
 
+def _arctic_mean(comp, north=65.0):
+    """Area-weighted mean of the signed composite relevance poleward of ``north``, as a share of the 97th percentile of its absolute value."""
+    w = np.cos(np.deg2rad(comp["lat"]))[:, None] * np.isfinite(comp["lrp"])
+    sel = comp["lat"] >= north
+    return float(np.nansum((comp["lrp"] * w)[sel]) / np.nansum(w[sel]) / np.nanpercentile(np.abs(comp["lrp"]), 97))
+
+
 def s9():
     import make_figure as mf
     args = {"window t to t+9": ["--tag", "rel_base"], "window t+1 to t+10": ["--tag", "off1", "--trend-offset", "1"]}
@@ -138,8 +145,8 @@ def s9():
     comps = {k: a.result("TP", normalise=False) for k, a in accs.items()}
     fig, ratio = aies.fig_composite_before_after(*comps.values())
     lines = ["# Composite relevance for correctly predicted slowdowns, SST-map CNN on the two windows\n",
-             "| | agreement between networks (mean pattern correlation) | share of relevance north of 65N |", "|---|---|---|"]
-    lines += [f"| {k} | {_agreement(accs[k]):.2f} | {_arctic_share(comps[k]):.2f} |" for k in comps]
+             "| | agreement between networks (mean pattern correlation) | share of absolute relevance north of 65N | mean relevance north of 65N (share of the 97th percentile) |", "|---|---|---|---|"]
+    lines += [f"| {k} | {_agreement(accs[k]):.2f} | {_arctic_share(comps[k]):.2f} | {_arctic_mean(comps[k]):+.2f} |" for k in comps]
     lines.append(f"\nRelevance amplitude (97th percentile) on the second window as a share of the first: {ratio:.2f}")
     (OUT / "aies_fig3_composites.md").write_text("\n".join(lines) + "\n")
     return fig, "aies_composites_two_windows.png"
