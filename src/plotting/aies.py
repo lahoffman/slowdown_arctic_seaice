@@ -269,30 +269,33 @@ def fig_cnn_variants(rows: Dict[str, np.ndarray], xlim=(0.45, 0.8)):
     return fig
 
 
+@st.larger_text(2)
 def fig_observations(ds: xr.Dataset, predictor: str = "logit_sie_anom"):
     """
-    The observed record. (a) probability of a slowdown from the logistic regression on SIE, with the
-    share of networks voting yes as bars; (b) observed September SIE anomaly. Shading marks observed slowdowns.
+    The observed record. (a) fraction of the logistic regressions on SIE and of the CNNs that predict a slowdown,
+    each model with its own training threshold; (b) observed September SIE anomaly. Shading marks observed slowdowns.
     """
-    years, p = ds["year"].values, ds[f"p_{predictor}"].values
-    z = ds["obs_z"].values
-    base = float(ds.attrs.get("base_rate", 0.17))
-    fig, axes = plt.subplots(2, 1, figsize=(11, 6), sharex=True, gridspec_kw=dict(height_ratios=[1.6, 1]))
+    from matplotlib.lines import Line2D
+    from matplotlib.patches import Patch
+    years, z = ds["year"].values, ds["obs_z"].values
+    logit = ds[f"vote_{predictor}"].values
+    cnn = ds["cnn_vote_fraction_trained"].values if "cnn_vote_fraction_trained" in ds else None
+    red = "#8b1a1a"
+    fig, axes = plt.subplots(2, 1, figsize=(12, 7.4), sharex=True, gridspec_kw=dict(height_ratios=[1.6, 1]))
     unknown = years[~np.isfinite(z)]
     for ax in axes:
         for y in years[np.isfinite(z) & (z > 1)]:
-            ax.axvspan(y - 0.4, y + 0.4, color=st.C_EVENT, alpha=0.30, zorder=0)
+            ax.axvspan(y - 0.45, y + 0.45, color=st.C_EVENT, alpha=0.30, zorder=0)
         if unknown.size:
             ax.axvspan(unknown.min() - 0.5, unknown.max() + 0.5, color=st.GRID, alpha=0.45, zorder=0)
     ax = axes[0]
-    if "cnn_vote_fraction" in ds:
-        ax.bar(years, ds["cnn_vote_fraction"].values, width=0.7, color="#8b1a1a", alpha=0.5, zorder=2, label="share of the 45 CNNs predicting a slowdown")
-    ax.fill_between(years, np.nanmin(p, 0), np.nanmax(p, 0), color=st.BLUE, alpha=0.2, lw=0)
-    ax.plot(years, np.nanmedian(p, 0), color=st.BLUE, lw=2, zorder=3, label="logistic regression on September SIE (median and range of 9 fits)")
-    ax.axhline(base, color=st.INK, ls="--", lw=0.8, label=f"frequency of slowdowns in CESM2-LE ({base:.2f})")
+    w = 0.38 if cnn is not None else 0.7
+    ax.bar(years - (w / 2 if cnn is not None else 0), logit, width=w, color=st.BLUE, alpha=0.8, zorder=2)
+    if cnn is not None:
+        ax.bar(years + w / 2, cnn, width=w, color=red, alpha=0.6, zorder=2)
+    ax.axhline(0.5, color=st.INK, ls="--", lw=0.8)
     ax.set_ylim(0, 1.02)
-    ax.set_ylabel("probability of a slowdown\nin t+1 to t+10")
-    ax.legend(frameon=False, loc="upper right", fontsize=11)
+    ax.set_ylabel("fraction of models\npredicting a slowdown")
     ax.set_title("(a)", loc="left", weight="bold")
     st.tidy(ax)
     ax = axes[1]
@@ -303,5 +306,13 @@ def fig_observations(ds: xr.Dataset, predictor: str = "logit_sie_anom"):
     ax.set_xlabel("input year t")
     ax.set_title("(b)", loc="left", weight="bold")
     st.tidy(ax)
-    fig.tight_layout()
+    handles = [Patch(color=st.BLUE, alpha=0.8, label="logistic regression, September SIE (9 models)"),
+               Patch(color=red, alpha=0.6, label="CNN, JJA SST map (45 models)"),
+               Line2D([], [], color=st.INK, ls="--", lw=0.8, label="half of the models"),
+               Patch(color=st.C_EVENT, alpha=0.30, label="observed slowdown"),
+               Patch(color=st.GRID, alpha=0.45, label="trend extends beyond the record")]
+    if cnn is None:
+        handles.pop(1)
+    fig.tight_layout(rect=(0, 0, 1, 0.9))
+    fig.legend(handles=handles, frameon=False, ncol=3, loc="upper center", bbox_to_anchor=(0.5, 1.0))
     return fig

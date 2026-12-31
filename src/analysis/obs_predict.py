@@ -87,9 +87,51 @@ def fit_predictors(fields: Dict[str, np.ndarray], labels: np.ndarray, years: np.
             mu, sd = X[ok].mean(0), X[ok].std(0) + 1e-12
             clf = LogisticRegression(class_weight="balanced", max_iter=2000).fit((X[ok] - mu) / sd, y[ok])
             clf.prevalence_ = float(y[ok].mean())            # for calibration of the balanced fit
+            clf.threshold_ = _training_threshold(y[ok], clf.predict_proba((X[ok] - mu) / sd)[:, 1])
             fits.append((mu, sd, clf))
         out[name] = fits
     return out
+
+
+def _training_threshold(y: np.ndarray, p: np.ndarray) -> float:
+    """Decision threshold where precision and recall are closest on the training data (the rule used for the CNN)."""
+    from sklearn.metrics import precision_recall_curve
+    precision, recall, thresholds = precision_recall_curve(y, p)
+    if thresholds.size == 0:
+        return 0.5
+    return float(thresholds[np.argmin(np.abs(precision[:-1] - recall[:-1]))])
+
+
+def logistic_vote_fraction(fits, obs: Dict[str, np.ndarray], feature_sets=FEATURE_SETS) -> Dict[str, np.ndarray]:
+    """Fraction of the split-fits predicting a slowdown each year, each with its own training threshold → {set: (nyear,)}."""
+    out = {}
+    for name, feats in feature_sets.items():
+        X = np.column_stack([obs[f] for f in feats]); ok = np.isfinite(X).all(1)
+        votes = np.full((len(fits[name]), X.shape[0]), np.nan)
+        for i, (mu, sd, clf) in enumerate(fits[name]):
+            votes[i, ok] = clf.predict_proba((X[ok] - mu) / sd)[:, 1] >= clf.threshold_
+        out[name] = np.where(ok, np.nanmean(votes, 0), np.nan)
+    return out
+
+
+def cnn_vote_fraction_trained(pred_dir: Path, years: np.ndarray) -> Optional[np.ndarray]:
+    """Fraction of CNN runs predicting a slowdown per year, each with its own training threshold (y_pred in the files)."""
+    files = sorted(pred_dir.glob("cnn_prediction_*_M*_*.nc"))
+    if not files:
+        return None
+    votes, yrs = [], None
+    for f in files:
+        with xr.open_dataset(f) as ds:
+            if "y_pred" not in ds:
+                return None
+            v = ds["y_pred"].values.astype(float)
+            v[np.isnan(ds["y_prob"].values)] = np.nan
+            votes.append(v); yrs = ds["year"].values.astype(int) if "year" in ds.coords else yrs
+    votes = np.array(votes)
+    frac = np.where(np.isnan(votes).all(0), np.nan, np.nanmean(votes, 0))
+    if yrs is None or yrs.size != frac.size:
+        return frac if frac.size == years.size else None
+    return pd.Series(frac, index=yrs).reindex(years).values
 
 
 def calibrate(p_balanced: np.ndarray, prevalence: float) -> np.ndarray:

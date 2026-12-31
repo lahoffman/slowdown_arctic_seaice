@@ -96,6 +96,16 @@ def main():
                         coords={"year": obs_years, "fit": np.arange(9)})
         if frac is not None:
             ds["cnn_vote_fraction"] = ("year", frac)
+        for k, v in op.logistic_vote_fraction(fits, obs).items():          # each fit votes with its own training threshold
+            ds[f"vote_{k}"] = ("year", v)
+        trained = op.cnn_vote_fraction_trained(paths.obs_predictions_dir(a.product, fm, a.tag), obs_years) if a.tag else None
+        if trained is not None:
+            ds["cnn_vote_fraction_trained"] = ("year", trained)
+        print("  fraction predicting a slowdown, own training threshold:")
+        print("    year      " + " ".join(f"{y % 100:02d}" for y in obs_years))
+        print("    logistic  " + " ".join("--" if not np.isfinite(v) else f"{int(round(9 * v)):2d}" for v in ds["vote_logit_sie_anom"].values) + "   (of 9 fits)")
+        if trained is not None:
+            print("    CNN       " + " ".join("--" if not np.isfinite(v) else f"{int(round(100 * v)):2d}" for v in trained) + "   (percent)")
         ds.attrs.update(forced_method=fm, product=a.product, labels_file=str(a.labels_file), window=window, trend_offset=offset,
                         label_ref=a.label_ref, label_sigma=a.label_sigma, sigma=sigma, base_rate=base_rate,
                         calibrated=int(not a.no_calibration))
