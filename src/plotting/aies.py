@@ -67,7 +67,7 @@ def fig_windows_and_composites(base_dt0: xr.Dataset, base_dt1: xr.Dataset, befor
     ax.set_yticklabels([r[0] for r in rows])
     ax.set_ylim(len(rows) - 0.5, -0.5)
     ax.set_xlabel("AUROC, test members")
-    ax.legend(frameon=False, loc="center left", bbox_to_anchor=(1.01, 0.5))
+    ax.legend(frameon=False, loc="lower center", bbox_to_anchor=(0.5, 1.02), ncol=2)
     ax.set_title("(a)", loc="left", weight="bold")
     st.tidy(ax, "x")
     short = ("trend from year t", "trend from year t+1")
