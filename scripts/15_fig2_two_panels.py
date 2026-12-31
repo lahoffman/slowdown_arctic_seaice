@@ -8,10 +8,9 @@
     white noise (exact value), and for global-mean temperature and September sea ice extent in CESM2-LE.
 (c) The same R² for sea ice extent in CESM2-LE and each CMIP model, against the value expected from
     year-to-year persistence alone.
-(d) Median test AUROC of the two slowdown predictors of this study on the two trend windows.
+The two slowdown predictors on the two trend windows are panel (a) of Fig 3 (13_paper_figures.py composites).
 
-Inputs: docs/results_summaries/coupling/summary.md, cmip_derived/cmip6/sie_regression_cmip6.csv and
-docs/results_summaries/baselines/{rel_base,off1}/baselines_summary.md.
+Inputs: docs/results_summaries/coupling/summary.md and cmip_derived/cmip6/sie_regression_cmip6.csv.
 
   python scripts/15_fig2_two_panels.py          # writes manuscript_aies/figures/Fig_2.png
 """
@@ -26,8 +25,6 @@ import numpy as np
 ROOT = Path(__file__).resolve().parent.parent
 COUPLING = ROOT / "docs" / "results_summaries" / "coupling" / "summary.md"
 MODELS = ROOT / "cmip_derived" / "cmip6" / "sie_regression_cmip6.csv"
-BASELINES = ROOT / "docs" / "results_summaries" / "baselines"      # rel_base: window t to t+9, off1: window t+1 to t+10
-PREDICTORS = {"logit_sie_anom": "Logistic regression,\nSeptember sea ice extent", "cnn_median": "CNN,\nJJA SST map"}
 OUT = ROOT / "manuscript_aies" / "figures" / "Fig_2.png"
 MARKS = {0: "o", 1: "s", 2: "^"}
 CESM = "CESM2-LE"
@@ -42,16 +39,6 @@ def coupling_table(path):
     return cols[:, 0], cols[:, 1]
 
 
-def median_auroc(tag):
-    """{model: median test AUROC} from a baselines summary table (columns: model, F1, AUPRC, AUROC, ...)."""
-    out = {}
-    for line in (BASELINES / tag / "baselines_summary.md").read_text().splitlines():
-        cells = [c.strip() for c in line.strip("|").split("|")]
-        if cells and cells[0] in PREDICTORS:
-            out[cells[0]] = float(cells[3])
-    return out
-
-
 def example_series():
     """Eleven years of white noise with a high first value, and the two fitted trend lines."""
     x = np.array([2.1, -0.3, 0.6, -0.8, 0.2, 0.9, -0.5, 0.1, -0.9, 0.4, 0.7])
@@ -62,7 +49,9 @@ def example_series():
 
 def main():
     plt.rcParams.update({"font.size": 12, "axes.spines.top": False, "axes.spines.right": False})
-    fig, ((ax, bx), (cx, dx)) = plt.subplots(2, 2, figsize=(12.5, 9.6))
+    fig = plt.figure(figsize=(12.5, 9.6))
+    gs = fig.add_gridspec(2, 2)
+    ax, bx, cx = fig.add_subplot(gs[0, 0]), fig.add_subplot(gs[0, 1]), fig.add_subplot(gs[1, 0])
 
     years, x, line0, line1 = example_series()
     ax.plot(years, x, color="0.6", lw=1, zorder=1)
@@ -108,24 +97,8 @@ def main():
     for k, mk in MARKS.items():
         cx.scatter([], [], color="w", edgecolor="k", marker=mk, s=55, label="window starts at t" + (f"+{k}" if k else ""))
     cx.set(xlim=(0, top), ylim=(-0.01, top), xlabel="R² expected from year-to-year persistence of SIE", ylabel="R² measured (test members)")
-    cx.legend(frameon=False, fontsize=8.5, loc="upper left")
+    cx.legend(frameon=False, fontsize=11, loc="upper left", bbox_to_anchor=(1.08, 1.0))      # in the empty quarter to the right
     cx.set_title("(c)", loc="left", weight="bold")
-
-    first, second = median_auroc("rel_base"), median_auroc("off1")
-    for i, (m, name) in enumerate(PREDICTORS.items()):
-        dx.plot([first[m], second[m]], [i, i], color="0.6", lw=1.5, zorder=2)
-        dx.scatter(first[m], i, s=150, color=ORANGE, edgecolor="k", linewidth=0.6, zorder=3, label="trend over t to t+9" if i == 0 else None)
-        dx.scatter(second[m], i, s=150, color=BLUE, edgecolor="k", linewidth=0.6, zorder=3, label="trend over t+1 to t+10" if i == 0 else None)
-        dx.text(first[m], i - 0.16, f"{first[m]:.2f}", ha="center", fontsize=10)
-        dx.text(second[m], i - 0.16, f"{second[m]:.2f}", ha="center", fontsize=10)
-    dx.axvline(0.5, color="0.3", ls=":", lw=1)
-    dx.set_yticks(range(len(PREDICTORS)))
-    dx.set_yticklabels(list(PREDICTORS.values()))
-    dx.set_ylim(len(PREDICTORS) - 0.4, -0.6)
-    dx.set_xlim(0.48, 0.82)
-    dx.set_xlabel("AUROC for a slowdown, median over test splits")
-    dx.legend(frameon=False, fontsize=10, loc="lower right")
-    dx.set_title("(d)", loc="left", weight="bold")
 
     fig.tight_layout()
     OUT.parent.mkdir(parents=True, exist_ok=True)

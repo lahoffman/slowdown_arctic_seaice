@@ -5,14 +5,15 @@
 Reads results that already exist (no training, no regressions) and writes PNGs to
 results/figures/diagnostics/, where make_figures_aies.py picks them up under their manuscript names.
 
-  inputs              which inputs carry information, window t+1 to t+10                      (Fig_3)
-  observations        the observed record, logistic regression on SIE, OISST                  (Fig_4)
-  composites          composite SST and relevance for the SST-map CNN on the two windows      (Fig_S7)
-  cnn_variants        the CNN configurations on the window t+1 to t+10                        (Fig_S9)
-  two_windows         same models on the two trend windows, and region occlusion              (Fig_S10)
-  trend_regression    linear regression of the trend: SIE alone, and what each index adds     (Fig_S11)
-  tails               slowdowns and rapid ice loss against trend length                       (Fig_S12)
-  observations_ersst  as observations, with ERSSTv5                                           (Fig_S15)
+  composites          the two slowdown predictors on the two trend windows, with composite SST
+                      and relevance for the SST-map CNN on each window                         (Fig_3)
+  inputs              which inputs carry information, window t+1 to t+10                      (Fig_4)
+  observations        the observed record, logistic regression on SIE, OISST                  (Fig_5)
+  cnn_variants        the CNN configurations on the window t+1 to t+10                        (Fig_S8)
+  two_windows         same models on the two trend windows, and region occlusion              (Fig_S9)
+  trend_regression    linear regression of the trend: SIE alone, and what each index adds     (Fig_S10)
+  tails               slowdowns and rapid ice loss against trend length                       (Fig_S11)
+  observations_ersst  as observations, with ERSSTv5                                           (Fig_S14)
 
   python scripts/13_paper_figures.py              # all
   python scripts/13_paper_figures.py inputs observations
@@ -143,13 +144,13 @@ def s9():
     args = {"window t to t+9": ["--tag", "rel_base"], "window t+1 to t+10": ["--tag", "off1", "--trend-offset", "1"]}
     accs = {k: mf.Data(mf.parse_args(v)).pass_over_splits()["acc"] for k, v in args.items()}
     comps = {k: a.result("TP", normalise=False) for k, a in accs.items()}
-    fig, ratio = aies.fig_composite_before_after(*comps.values())
+    fig, ratio = aies.fig_windows_and_composites(table("rel_base"), table("off1"), *comps.values())
     lines = ["# Composite relevance for correctly predicted slowdowns, SST-map CNN on the two windows\n",
              "| | agreement between networks (mean pattern correlation) | share of absolute relevance north of 65N | mean relevance north of 65N (share of the 97th percentile) |", "|---|---|---|---|"]
     lines += [f"| {k} | {_agreement(accs[k]):.2f} | {_arctic_share(comps[k]):.2f} | {_arctic_mean(comps[k]):+.2f} |" for k in comps]
     lines.append(f"\nRelevance amplitude (97th percentile) on the second window as a share of the first: {ratio:.2f}")
     (OUT / "aies_fig3_composites.md").write_text("\n".join(lines) + "\n")
-    return fig, "aies_composites_two_windows.png"
+    return fig, "aies_windows_and_composites.png"
 
 
 BUILDERS = {"inputs": fig3, "observations": fig4, "composites": s9, "cnn_variants": s1, "two_windows": s14, "trend_regression": trend_regression,

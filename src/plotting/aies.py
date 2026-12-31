@@ -39,6 +39,46 @@ def fig_composite_before_after(before: Dict, after: Dict, labels=("window t to t
     return fig, ratio
 
 
+@st.larger_text(3)
+def fig_windows_and_composites(base_dt0: xr.Dataset, base_dt1: xr.Dataset, before: Dict, after: Dict,
+                               labels=("trend initialized from year t", "trend initialized from year t+1")):
+    """
+    (a) Test AUROC of logistic regression on SIE and of the SST-map CNN on the two trend windows;
+    (b to e) composite SST and relevance for correctly predicted slowdowns, for the CNN trained on each window.
+
+    ``before`` and ``after`` come from CompositeAccumulator.result("TP", normalise=False). Both relevance
+    maps share one colour scale, the 97th percentile of the first. Returns (fig, amplitude ratio).
+    """
+    scale = np.nanpercentile(np.abs(before["lrp"]), 97)
+    ratio = float(np.nanpercentile(np.abs(after["lrp"]), 97) / scale)
+    fig = plt.figure(figsize=(13.5, 12.5))
+    gs = fig.add_gridspec(3, 2, height_ratios=[0.5, 1, 1], hspace=0.5, wspace=0.12)
+    ax = fig.add_subplot(gs[0, :])
+    rows = [("Logistic regression, September SIE", "logit_sie_anom"), ("CNN, JJA SST map", "cnn_median")]
+    for i, (_, m) in enumerate(rows):
+        v0, v1 = _auroc(base_dt0, m), _auroc(base_dt1, m)
+        ax.plot([np.nanmedian(v0), np.nanmedian(v1)], [i, i], color=st.MUTED, lw=1.5, zorder=2)
+        ax.scatter(v0, np.full(v0.size, i - 0.16), s=14, color=C0, alpha=0.4, zorder=3)
+        ax.scatter(v1, np.full(v1.size, i + 0.16), s=14, color=C1, alpha=0.4, zorder=3)
+        ax.scatter(np.nanmedian(v0), i, s=130, color=C0, edgecolor="k", linewidth=0.6, zorder=4, label=labels[0] if i == 0 else None)
+        ax.scatter(np.nanmedian(v1), i, s=130, color=C1, edgecolor="k", linewidth=0.6, zorder=4, label=labels[1] if i == 0 else None)
+    ax.axvline(0.5, color=st.INK, ls=":", lw=1)
+    ax.set_yticks(range(len(rows)))
+    ax.set_yticklabels([r[0] for r in rows])
+    ax.set_ylim(len(rows) - 0.5, -0.5)
+    ax.set_xlabel("AUROC, test members")
+    ax.legend(frameon=False, loc="center left", bbox_to_anchor=(1.01, 0.5))
+    ax.set_title("(a)", loc="left", weight="bold")
+    st.tidy(ax, "x")
+    short = ("trend from year t", "trend from year t+1")
+    for row, comp in enumerate((before, after)):
+        mx = maps.map_axes(fig, gs[row + 1, 0])
+        maps.sst_panel(mx, comp["lon"], comp["lat"], _scaled(comp["sst"], np.nanpercentile(np.abs(comp["sst"]), 97)), f"({'bd'[row]}) SST, {short[row]}")
+        mx = maps.map_axes(fig, gs[row + 1, 1])
+        maps.lrp_panel(mx, comp["lon"], comp["lat"], _scaled(comp["lrp"], scale), f"({'ce'[row]}) relevance, {short[row]}")
+    return fig, ratio
+
+
 def _strip(ax, rows, xlim):
     """Horizontal strip of per-split values with a median tick. rows = [(label, values, is_cnn)]."""
     for i, (_, v, is_cnn) in enumerate(rows):
