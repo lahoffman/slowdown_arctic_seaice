@@ -71,7 +71,7 @@ def main():
     lines = ["# Niño regions and the CNN with the JJA SST map (10-year trend from year t+1)\n",
              "Ocean grid cells in each box: " + ", ".join(f"{r} {int(k.sum())}" for r, k in zip(regs, masks)) + f" of {int(ocean.sum())}.\n",
              "## 1. Mean absolute relevance per ocean grid cell, relative to all ocean grid cells (1 = the same). Median over CNNs (lowest to highest)\n",
-             ("Absolute value taken for each slowdown, then averaged." if var == "tp_abs" else "From the signed composite.") + "\n",
+             ("Absolute value taken for each sample, then averaged." if var.endswith("_abs") else "From the signed composite.") + "\n",
              "| method | " + " | ".join(regs) + " |", "|---|" + "---|" * len(regs)]
     lines += [f"| {m} | " + " | ".join(med(rel[m][:, j]) for j in range(len(regs))) + " |" for m in METHODS]
     lines += ["\nSame, weighted by the area of each grid cell and relative to the whole ocean (shown in the figure):\n", "| method | " + " | ".join(regs) + " |", "|---|" + "---|" * len(regs)]

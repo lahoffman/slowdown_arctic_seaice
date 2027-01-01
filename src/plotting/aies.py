@@ -466,7 +466,7 @@ def fig_composites_two_groups(slow: Dict, other: Dict):
     correctly predicted non-slowdowns (right). ``slow`` and ``other`` come from CompositeAccumulator.result(..., normalise=False).
     Each map is divided by the 97th percentile of its own absolute value. Returns (fig, dict of amplitudes and pattern correlations).
     """
-    names = ("correctly predicted slowdowns", "correctly predicted non-slowdowns")
+    names = ("slowdowns", "non-slowdowns")                       # correctly predicted ones; the caption says so
     p97 = lambda a: float(np.nanpercentile(np.abs(a), 97))
     fig = plt.figure(figsize=(13, 8.6))
     for col, (comp, lab) in enumerate(((slow, names[0]), (other, names[1]))):
