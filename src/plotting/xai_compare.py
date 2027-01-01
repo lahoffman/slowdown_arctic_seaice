@@ -11,7 +11,8 @@ from .style import plt
 LABELS = {"lrp_z": "LRP-z", "lrp_epsilon": "LRP-ε", "lrp_a2b1": "LRP-α2β1", "deep_taylor": "DeepTaylor",
           "integrated_gradients": "Integrated gradients", "smoothgrad": "SmoothGrad",
           "input_x_gradient": "Input × gradient", "gradient": "Gradient", "shap_deep": "SHAP (Deep)"}
-REG = {"arctic": "Arctic", "north_pacific": "N. Pacific", "tropical_pacific": "trop. Pacific", "north_atlantic": "N. Atlantic"}
+REG = {"arctic": "Arctic", "north_pacific": "N. Pacific", "tropical_pacific": "trop. Pacific", "north_atlantic": "N. Atlantic",
+       "nino12": "Niño 1+2", "nino3": "Niño 3", "nino34": "Niño 3.4", "nino4": "Niño 4"}
 
 
 @st.larger_text(4)

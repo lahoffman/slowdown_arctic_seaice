@@ -38,12 +38,13 @@ def parse_args():
     p.add_argument("--splits", type=int, nargs="+", default=list(range(N_SPLITS)))
     p.add_argument("--n-runs", type=int, default=N_RUNS)
     p.add_argument("--regions", nargs="+", default=list(oc.REGIONS))
+    p.add_argument("--out-tag", default=None, help="folder name for the results (default: the tag), so another set of regions does not overwrite the first")
     return p.parse_args()
 
 
 def main():
     a = parse_args()
-    out_dir = paths.RESULTS_DIR / "occlusion" / a.tag if a.tag else paths.RESULTS_DIR / "occlusion"
+    out_dir = paths.RESULTS_DIR / "occlusion" / (a.out_tag or a.tag) if (a.out_tag or a.tag) else paths.RESULTS_DIR / "occlusion"
     out_dir.mkdir(parents=True, exist_ok=True)
     with nc.Dataset(paths.CESM2LE_GRID_FILE) as g:
         lat, lon = np.array(g["lat"][:]), np.array(g["lon"][:])

@@ -43,6 +43,10 @@ BASELINE_FEATURES: Dict[str, List[str]] = {
     "logit_nino34":         ["nino34"],
     "logit_ipo":            ["ipo"],
     "logit_amo":            ["amo"],
+    "logit_nino3":          ["nino3"],
+    "logit_nino4":          ["nino4"],
+    "logit_nino_ct":        ["nino_ct"],
+    "logit_nino_wp":        ["nino_wp"],
     # index combinations (no ice state)
     "logit_pacific":        ["nino34", "ipo"],
     "logit_indices":        ["arctic", "nino34", "ipo"],
@@ -51,6 +55,10 @@ BASELINE_FEATURES: Dict[str, List[str]] = {
     "logit_sie_nino34":     ["sie_anom", "nino34"],
     "logit_sie_ipo":        ["sie_anom", "ipo"],
     "logit_sie_amo":        ["sie_anom", "amo"],
+    "logit_sie_nino3":      ["sie_anom", "nino3"],
+    "logit_sie_nino4":      ["sie_anom", "nino4"],
+    "logit_sie_nino_ct":    ["sie_anom", "nino_ct"],
+    "logit_sie_nino_wp":    ["sie_anom", "nino_wp"],
     "logit_sie_pacific":    ["sie_anom", "nino34", "ipo"],
     "logit_sie_year":       ["sie_anom", "yearclim"],
     "logit_all_scalars":    ["sie_anom", "arctic", "nino34", "ipo", "yearclim"],
@@ -122,7 +130,11 @@ def load_climate_indices_jja(indices_dir: Path, start_year: int, end_year: int
     specs = [("nino34", "cesm2le_nino34_index.nc",     "nino34_months"),
              ("ipo",    "cesm2le_ipo_index.nc",        "ipo_unfiltered"),
              ("arctic", "cesm2le_arctic_sst_index.nc", "arctic_sst_months"),
-             ("amo",    "cesm2le_amo_index.nc",        "amo_months")]
+             ("amo",    "cesm2le_amo_index.nc",        "amo_months"),
+             ("nino3",   "cesm2le_enso_cptp_indices.nc", "n3"),      # Niño 3, Niño 4, cold tongue and warm pool indices (optional file)
+             ("nino4",   "cesm2le_enso_cptp_indices.nc", "n4"),
+             ("nino_ct", "cesm2le_enso_cptp_indices.nc", "n_ct"),
+             ("nino_wp", "cesm2le_enso_cptp_indices.nc", "n_wp")]
     out = {}
     for key, fname, var in specs:
         fpath = indices_dir / fname
