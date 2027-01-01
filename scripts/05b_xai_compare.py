@@ -93,12 +93,14 @@ def main():
                 if rel.ndim != 3:
                     print(f"  {m:22s} FAILED: relevance has shape {rel.shape}, expected (samples, lat, lon)"); continue
                 comps[m] = dict(tp=xm.composite(rel, tp), pos=xm.composite(rel, pos),
+                                tp_abs=np.nanmean(np.abs(rel[tp]), axis=0),          # absolute relevance of each slowdown, then the mean (no cancelling between slowdowns)
                                 share=xm.region_share(xm.composite(rel, tp, normalise=False), lat, lon, ocean=ocean))
                 print(f"  {m:22s} done; Arctic share of |R| over TP {comps[m]['share']['arctic']:.2f}", flush=True)
             if not comps:
                 continue
             ds = xr.Dataset({f"{m}_tp": (("lat", "lon"), comps[m]["tp"]) for m in comps}
-                            | {f"{m}_pos": (("lat", "lon"), comps[m]["pos"]) for m in comps},
+                            | {f"{m}_pos": (("lat", "lon"), comps[m]["pos"]) for m in comps}
+                            | {f"{m}_tp_abs": (("lat", "lon"), comps[m]["tp_abs"]) for m in comps},
                             coords={"lat": lat, "lon": lon})
             ds.attrs.update(split=k, run=r, threshold=thr, n_tp=int(tp.sum()))
             ds.to_netcdf(out_dir / f"xai_composites_split{k}_run{r}.nc")

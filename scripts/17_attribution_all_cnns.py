@@ -59,15 +59,18 @@ def mean_maps(files, methods):
     return {m: np.mean(v, axis=0) for m, v in acc.items() if v}, {m: len(v) for m, v in acc.items()}, lat, lon
 
 
-def regional_means(files, methods, masks, ocean, weights):
-    """Mean absolute relevance in each region relative to all ocean cells, per CNN, from the saved maps → {method: (CNN, region)}."""
+def regional_means(files, methods, masks, ocean, weights, var="tp"):
+    """Mean absolute relevance in each region relative to all ocean cells, per CNN, from the saved maps → {method: (CNN, region)}.
+
+    var: "tp" for the signed composite over slowdowns, "tp_abs" for the absolute relevance of each slowdown averaged over slowdowns.
+    """
     import xarray as xr
     out = {m: [] for m in methods}
     w = weights * ocean
     for f in files:
         ds = xr.open_dataset(f)
         for m in methods:
-            a = np.abs(ds[f"{m}_tp"].values) if f"{m}_tp" in ds else np.full(ocean.shape, np.nan)
+            a = np.abs(ds[f"{m}_{var}"].values) if f"{m}_{var}" in ds else np.full(ocean.shape, np.nan)
             ok = np.isfinite(a).all() and np.any(a != 0)
             out[m].append([(w * a)[k].sum() / w[k].sum() / ((w * a).sum() / w.sum()) if ok else np.nan for k in masks])
     return {m: np.array(v) for m, v in out.items()}
@@ -97,6 +100,12 @@ def main():
     masks = [region_mask(lat, lon, r) for r in area]
     by_area = regional_means(files, methods, masks, ocean, np.cos(np.deg2rad(lat))[:, None] * np.ones((1, len(lon))))     # weighted by cell area
     by_cell = regional_means(files, methods, masks, ocean, np.ones(ocean.shape))                                       # check of the table above
+    import xarray as xr
+    with xr.open_dataset(files[0]) as d0:
+        per_slowdown = any(f"{m}_tp_abs" in d0 for m in methods)                 # saved by 05b_xai_compare.py from 31 December on
+    if per_slowdown:
+        abs_cell = regional_means(files, methods, masks, ocean, np.ones(ocean.shape), "tp_abs")
+        abs_area = regional_means(files, methods, masks, ocean, np.cos(np.deg2rad(lat))[:, None] * np.ones((1, len(lon))), "tp_abs")
     occ = np.array([rows[c].get(OCC, [np.nan] * len(area)) for c in cnns])
 
     lines = [f"# Attribution methods and occlusion, all CNNs of `{a.tag}`\n",
@@ -104,13 +113,17 @@ def main():
              "Median over CNNs (lowest to highest).\n",
              "Share of ocean grid cells in each region: " + ", ".join(f"{r} {c:.3f}" for r, c in zip(area, cells))
              + ". Share of ocean area: " + ", ".join(f"{r} {area[r]:.2f}" for r in area) + ".\n",
-             "## Mean absolute relevance per ocean grid cell in the region, relative to all ocean grid cells (1 = the same)\n",
+             "## Signed composite over slowdowns, then the absolute value: mean per ocean grid cell in the region, relative to all ocean grid cells (1 = the same)\n",
              "| | CNNs used | " + " | ".join(area) + " |", "|---|---|" + "---|" * len(area)]
     for m in methods:
         v = rel[m]; n = int(np.isfinite(v).all(axis=1).sum())
         lines.append(f"| {m} | {n} | " + " | ".join(f"{np.nanmedian(v[:, j]):.2f} ({np.nanmin(v[:, j]):.2f} to {np.nanmax(v[:, j]):.2f})" for j in range(len(area))) + " |")
-    for title, tab in (("Same, weighted by the area of each grid cell (from the saved maps, which are capped at their 99th percentile)", by_area),
-                       ("Check: per grid cell again, from the saved maps (should be close to the first table)", by_cell)):
+    tables = [("Same, weighted by the area of each grid cell (from the saved maps, which are capped at their 99th percentile)", by_area),
+              ("Check: per grid cell again, from the saved maps (should be close to the first table)", by_cell)]
+    if per_slowdown:
+        tables = [("Absolute relevance of each slowdown, then the mean over slowdowns: mean per ocean grid cell in the region, relative to all ocean grid cells (shown in the figure)", abs_cell),
+                  ("Same, weighted by the area of each grid cell", abs_area)] + tables
+    for title, tab in tables:
         lines += [f"\n## {title}\n", "| | " + " | ".join(area) + " |", "|---|" + "---|" * len(area)]
         for m in methods:
             v = tab[m]
@@ -134,8 +147,12 @@ def main():
     (d / "xai_all_cnns_summary.md").write_text(md); print(md)
 
     st.paper_rc()
-    plot.plot_xai_compare_all(maps_, n_used, rel, occ, list(area), {r: BOXES[r] for r in area}, lat, lon,
-                              paths.FIGURES_DIR / "diagnostics" / f"xai_compare_all_cnns_{a.tag}.png", n_total=len(cnns))
+    out, boxes = paths.FIGURES_DIR / "diagnostics", {r: BOXES[r] for r in area}
+    if per_slowdown:                                                             # both versions are drawn, so either can be used
+        plot.plot_xai_compare_all(maps_, n_used, abs_cell, occ, list(area), boxes, lat, lon, out / f"xai_compare_all_cnns_{a.tag}.png", n_total=len(cnns))
+        plot.plot_xai_compare_all(maps_, n_used, rel, occ, list(area), boxes, lat, lon, out / f"xai_compare_all_cnns_{a.tag}_signed_composite.png", n_total=len(cnns))
+    else:
+        plot.plot_xai_compare_all(maps_, n_used, rel, occ, list(area), boxes, lat, lon, out / f"xai_compare_all_cnns_{a.tag}.png", n_total=len(cnns))
 
 
 if __name__ == "__main__":
