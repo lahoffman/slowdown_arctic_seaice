@@ -28,7 +28,7 @@ SUPPLEMENT = {
     "Fig_S4.pdf": dict(kind="make_figure", ids=["S4"], args=OFF1, needs="labels"),
     "Fig_S5.pdf": dict(kind="make_figure", ids=["S8"], args=NET + OFF1, needs="metrics of the SST-map CNN"),
     "Fig_S6.pdf": dict(kind="make_figure", ids=["learning_curves"], args=NET, needs="training histories of the SST-map CNN"),
-    "Fig_S7.png": dict(kind="diagnostic", src="xai_compare_off1.png", needs="05b_xai_compare.py --tag off1"),
+    "Fig_S7.png": dict(kind="diagnostic", src="xai_compare_all_cnns_off1.png", needs="05b_xai_compare.py --tag off1 for all splits and runs, then 17_attribution_all_cnns.py --tag off1"),
     "Fig_S8.png": dict(kind="diagnostic", src="aies_cnn_variants.png", needs="13_paper_figures.py cnn_variants"),
     "Fig_S9.png": dict(kind="diagnostic", src="aies_models_two_windows.png", needs="13_paper_figures.py two_windows"),
     "Fig_S10.png": dict(kind="diagnostic", src="aies_trend_regression.png", needs="13_paper_figures.py trend_regression"),
