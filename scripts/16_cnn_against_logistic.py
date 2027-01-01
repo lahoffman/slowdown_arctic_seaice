@@ -101,6 +101,24 @@ def added_r2():
                     rows.append(f"| {w} yr | {s} | {what} | {np.median(d):.3f} | {paired(d)} |")
             d = (ds["r2_sie_plus"].sel(timing="onset", set=s) - ds["r2_sie"]).values
             rows.append(f"| {w} yr | {s} | R² added to SIE alone (earlier measure) | {np.median(d):.3f} | {paired(d)} |")
+        if "ve_all" in ds:                                               # one regression with SIE and every index together
+            rows.append(f"| {w} yr | all | R² of one regression on SIE and all four indices | {np.median(ds['r2_all'].values):.3f} | {paired(ds['r2_all'].values)} |")
+            for s in ds["input"].values:
+                d = ds["ve_all"].sel(input=s).values
+                rows.append(f"| {w} yr | {s} | variance explained by {s} in the regression on SIE and all four indices | {np.median(d):.3f} | {paired(d)} |")
+    return rows
+
+
+def class_weights():
+    """Logistic regressions refitted with the CNN's extra weight of 1.5 on slowdowns, against the ones shown so far."""
+    old, new = auroc("off1"), auroc("off1_weight15")
+    rows = ["| model | median AUROC, balanced weights | median AUROC, with the factor of 1.5 | mean difference | median difference | splits where it is higher | p (t-test) | p (Wilcoxon) |", "|---|---|---|---|---|---|---|---|"]
+    for m, name in NAMES.items():
+        if m != "cnn_median" and m in old.model.values and m in new.model.values:
+            a, b = old.sel(model=m).values, new.sel(model=m).values
+            rows.append(f"| {name} | {np.median(a):.3f} | {np.median(b):.3f} | {paired(b, a)} |")
+    if "cnn_median" in new.model.values:
+        rows += ["", "CNN against the logistic regression on SIE with the factor of 1.5:", "", f"| {paired(new.sel(model='cnn_median').values, new.sel(model=SIE).values)} |"]
     return rows
 
 
@@ -136,6 +154,7 @@ def main():
     lines += section("Fig S8. CNN configurations, trend initialized from year t+1", cnn_configurations)
     lines += section("Fig S10. Linear regression of the trend: variance explained by SIE and by each SST index", added_r2)
     lines += section("Fig S11. Trend length: each input against SIE alone", tails)
+    lines += section("Logistic regressions with the same class weights as the CNN (extra factor of 1.5 on slowdowns)", class_weights)
     lines += section("Fig 4b and Fig S9b. Region of the SST map set to zero (median over the five seeds of each split)", occlusion)
     text = "\n".join(lines) + "\n"
     OUT.parent.mkdir(parents=True, exist_ok=True)

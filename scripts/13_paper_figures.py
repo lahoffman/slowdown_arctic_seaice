@@ -51,7 +51,56 @@ def occlusion(tag):
 
 
 def fig3():
-    return aies.fig_inputs(table("off1"), occlusion("off1")), "aies_inputs.png"
+    return aies.fig_inputs(table("off1")), "aies_inputs.png"                      # AUROC of each input and of the CNN (main Fig 3)
+
+
+def inputs_with_occlusion():
+    return aies.fig_inputs(table("off1"), occlusion("off1")), "aies_inputs_with_occlusion.png"      # the earlier two-panel version, kept
+
+
+def xai_regions():
+    """Main Fig 4: regions, the LRP-z map, and relevance and occlusion per region for the 45 CNNs. Also writes the numbers."""
+    import netCDF4 as nc
+    from scipy import stats
+    from src.analysis.occlusion import NINO_REGIONS, REGIONS, region_mask
+    files = sorted((paths.RESULTS_DIR / "xai_compare" / "off1").glob("xai_composites_split*_run*.nc"))
+    if not files:
+        raise FileNotFoundError("results/xai_compare/off1/xai_composites_split*_run*.nc (05b_xai_compare.py --tag off1)")
+    with nc.Dataset(paths.LANDMASK_FILE) as g:
+        ocean = np.array(g["landmask"][:]) != 1
+    boxes = {r: REGIONS[r] for r in ("arctic", "north_pacific", "tropical_pacific", "north_atlantic")} | dict(NINO_REGIONS)
+    regs = list(boxes) + ["not_arctic"]
+    rel = {r: [] for r in regs}; signed = []
+    for f in files:
+        ds = xr.open_dataset(f); lat, lon = ds["lat"].values, ds["lon"].values
+        a = np.abs(ds["lrp_z_tp_abs"].values)                                     # absolute relevance of each slowdown, averaged over slowdowns
+        w = np.cos(np.deg2rad(lat))[:, None] * np.ones((1, len(lon))) * ocean
+        a = np.clip(a / np.nanpercentile(a[ocean & (a != 0)], 99), 0, 1)           # units of the colour scale
+        for r in regs:
+            k = region_mask(lat, lon, r)
+            rel[r].append(float((w * a)[k].sum() / w[k].sum()))
+        signed.append(ds["lrp_z_tp"].values)
+    m = np.mean(signed, axis=0); m = np.clip(m / np.nanpercentile(np.abs(m[ocean & (m != 0)]), 99), -1, 1)
+    occ, occ_split = {}, {}
+    for tag in ("off1", "off1_nino"):
+        fs = sorted((paths.RESULTS_DIR / "occlusion" / tag).glob("occlusion_split*.nc"))
+        if not fs:
+            print(f"  no occlusion files for {tag}"); continue
+        v = xr.concat([xr.open_dataset(f).load() for f in fs], dim="split")["value"].sel(metric="AUROC")
+        for r in v["region"].values:
+            if r in regs:
+                d = v.sel(region=r) - v.sel(region="none")
+                occ[r] = d.values.ravel(); occ_split[r] = d.median("run").values
+    rel = {r: np.array(v) for r, v in rel.items()}
+    lines = ["# Main Fig 4: LRP-z relevance and occlusion by region, 45 CNNs (JJA SST map, trend from year t+1)\n",
+             "Relevance = area-weighted mean absolute relevance in the region, absolute value taken for each slowdown, each CNN's map scaled to its 99th percentile.\n",
+             "| region | relevance, median over CNNs | lowest to highest | change in AUROC, median over CNNs | lowest to highest | p (t test over the nine splits) |", "|---|---|---|---|---|---|"]
+    for r in regs:
+        o = occ.get(r, np.array([np.nan])); s = occ_split.get(r, np.array([np.nan]))
+        p = stats.ttest_1samp(s, 0.0).pvalue if np.isfinite(s).sum() > 1 else np.nan
+        lines.append(f"| {r} | {np.median(rel[r]):.3f} | {rel[r].min():.3f} to {rel[r].max():.3f} | {np.nanmedian(o):+.4f} | {np.nanmin(o):+.4f} to {np.nanmax(o):+.4f} | {p:.3f} |")
+    (OUT / "aies_xai_regions.md").write_text("\n".join(lines) + "\n"); print("\n".join(lines))
+    return aies.fig_xai_regions(lat, lon, m, boxes, rel, occ), "aies_xai_regions.png"
 
 
 def trend_regression():
@@ -143,16 +192,16 @@ def s9():
     args = {"window t to t+9": ["--tag", "rel_base"], "window t+1 to t+10": ["--tag", "off1", "--trend-offset", "1"]}
     accs = {k: mf.Data(mf.parse_args(v)).pass_over_splits()["acc"] for k, v in args.items()}
     comps = {k: a.result("TP", normalise=False) for k, a in accs.items()}
-    fig, ratio = aies.fig_windows_and_composites(table("rel_base"), table("off1"), *comps.values())
+    fig, ratio = aies.fig_composite_before_after(*comps.values())                 # four maps; the AUROC panel is in the two-window figure
     lines = ["# Composite relevance for correctly predicted slowdowns, SST-map CNN on the two windows\n",
              "| | agreement between networks (mean pattern correlation) | share of absolute relevance north of 65N | mean relevance north of 65N (share of the 97th percentile) |", "|---|---|---|---|"]
     lines += [f"| {k} | {_agreement(accs[k]):.2f} | {_arctic_share(comps[k]):.2f} | {_arctic_mean(comps[k]):+.2f} |" for k in comps]
     lines.append(f"\nRelevance amplitude (97th percentile) on the second window as a share of the first: {ratio:.2f}")
     (OUT / "aies_fig3_composites.md").write_text("\n".join(lines) + "\n")
-    return fig, "aies_windows_and_composites.png"
+    return fig, "aies_composites_two_windows.png"
 
 
-BUILDERS = {"inputs": fig3, "observations": fig4, "composites": s9, "cnn_variants": s1, "two_windows": s14, "trend_regression": trend_regression,
+BUILDERS = {"inputs": fig3, "inputs_with_occlusion": inputs_with_occlusion, "xai_regions": xai_regions, "observations": fig4, "composites": s9, "cnn_variants": s1, "two_windows": s14, "trend_regression": trend_regression,
             "tails": s6,
             "observations_ersst": s13}
 

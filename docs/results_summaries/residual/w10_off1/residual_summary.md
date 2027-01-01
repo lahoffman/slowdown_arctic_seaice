@@ -33,10 +33,3 @@ Stage 2: residual ~ SST indices, test R² (median over splits). `onset` = JJA of
 | indices | +0.006 | -0.001 | +0.009 | +0.000 |
 
 Negative R² = the fitted index set predicts the test residual worse than its mean.
-
-## SST field as PCs (poleward of 65°N excluded), ΔR² over the ice state (sie, siv)
-
-| PCs | onset | concurrent (decade mean) |
-|---|---|---|
-| 10 | +0.005 | +0.013 |
-| 20 | -0.000 | +0.004 |

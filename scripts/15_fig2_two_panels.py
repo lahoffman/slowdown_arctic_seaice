@@ -49,22 +49,9 @@ def example_series():
 
 def main():
     plt.rcParams.update({"font.size": 12, "axes.spines.top": False, "axes.spines.right": False})
-    fig = plt.figure(figsize=(12.5, 9.6))
-    gs = fig.add_gridspec(2, 2)
-    ax, bx, cx = fig.add_subplot(gs[0, 0]), fig.add_subplot(gs[0, 1]), fig.add_subplot(gs[1, 0])
-
-    years, x, line0, line1 = example_series()
-    ax.plot(years, x, color="0.6", lw=1, zorder=1)
-    ax.scatter(years[1:], x[1:], s=38, color="0.35", zorder=3)
-    ax.scatter(years[0], x[0], s=150, color="k", zorder=4, label="value in year t (the predictor)")
-    ax.plot(years[:10], line0, color=ORANGE, lw=2.6, label="trend over t to t+9")
-    ax.plot(years[1:], line1, color=BLUE, lw=2.6, label="trend over t+1 to t+10")
-    ax.set_xticks([0, 1, 5, 9, 10])
-    ax.set_xticklabels(["t", "t+1", "t+5", "t+9", "t+10"])
-    ax.set_yticks([])
-    ax.set_ylabel("anomaly")
-    ax.legend(frameon=False, fontsize=10, loc="upper right")
-    ax.set_title("(a)", loc="left", weight="bold")
+    fig = plt.figure(figsize=(15.5, 5.6))                    # two panels; the white-noise example (old panel a) was removed on 1 January
+    gs = fig.add_gridspec(1, 2, left=0.07, right=0.78, bottom=0.13, top=0.92, wspace=0.28)
+    bx, cx = fig.add_subplot(gs[0, 0]), fig.add_subplot(gs[0, 1])
 
     noise, gmt = coupling_table(COUPLING)
     rows = [r for r in csv.DictReader(open(MODELS)) if int(r["members"]) >= 10]
@@ -82,7 +69,7 @@ def main():
     bx.set_ylabel("R² of the trend on the value in year t\n(test members)")
     bx.set_ylim(-0.01, None)
     bx.legend(frameon=False, fontsize=10)
-    bx.set_title("(b)", loc="left", weight="bold")
+    bx.set_title("(a)", loc="left", weight="bold")
 
     for r in rows:
         big = r["model"] == CESM
@@ -97,10 +84,9 @@ def main():
     for k, mk in MARKS.items():
         cx.scatter([], [], color="w", edgecolor="k", marker=mk, s=55, label="window starts at t" + (f"+{k}" if k else ""))
     cx.set(xlim=(0, top), ylim=(-0.01, top), xlabel="R² expected from year-to-year persistence of SIE", ylabel="R² measured (test members)")
-    cx.legend(frameon=False, fontsize=11, loc="upper left", bbox_to_anchor=(1.08, 1.0))      # in the empty quarter to the right
-    cx.set_title("(c)", loc="left", weight="bold")
+    cx.legend(frameon=False, fontsize=11, loc="upper left", bbox_to_anchor=(1.04, 1.0))      # in the empty column to the right
+    cx.set_title("(b)", loc="left", weight="bold")
 
-    fig.tight_layout()
     OUT.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(OUT, dpi=300)
     print(f"saved {OUT}")

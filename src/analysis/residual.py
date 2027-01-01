@@ -71,6 +71,8 @@ def residual_skill(trend_anom: np.ndarray, sie_anom: np.ndarray, idx_onset: Dict
     r2_full = np.full((2, len(sets), n_splits), np.nan)           # trend ~ SIE + set
     ve_sie = np.full((2, len(sets), n_splits), np.nan)            # variance explained by SIE in trend ~ SIE + set
     ve_idx = np.full((2, len(sets), n_splits), np.nan)            # variance explained by the index set in the same regression
+    all_in = [f for f in ("arctic", "nino34", "ipo", "amo") if f in idx_onset]        # one regression with SIE and every index
+    ve_all = np.full((1 + len(all_in), n_splits), np.nan); r2_all = np.full(n_splits, np.nan)
     fields = {"trend": trend_anom, "sie_anom": sie_anom, **extra_state,
               **{f"{k}_onset": v for k, v in idx_onset.items()},
               **{f"{k}_conc": v for k, v in idx_conc.items()}}
@@ -82,6 +84,14 @@ def residual_skill(trend_anom: np.ndarray, sie_anom: np.ndarray, idx_onset: Dict
         fit_tr, fit_te, _ = _ols(s_tr, y_tr, s_te)
         r2_stage1[k] = _r2(y_te, fit_te)
         res_tr, res_te = y_tr - fit_tr, y_te - fit_te
+        if all_in and not extra_state:
+            A_tr = np.column_stack([d["tr"]["sie_anom"]] + [d["tr"][f"{f}_onset"] for f in all_in])
+            A_te = np.column_stack([d["te"]["sie_anom"]] + [d["te"][f"{f}_onset"] for f in all_in])
+            ok_tr, ok_te = np.isfinite(A_tr).all(1), np.isfinite(A_te).all(1)
+            _, f_te, beta = _ols(A_tr[ok_tr], y_tr[ok_tr], A_te[ok_te])
+            r2_all[k] = _r2(y_te[ok_te], f_te)
+            for c in range(A_tr.shape[1]):
+                ve_all[c, k] = _variance_explained(y_te[ok_te], A_te[ok_te][:, [c]], beta[1 + c:2 + c], y_tr[ok_tr].mean(), A_tr[ok_tr][:, [c]].mean(0))
         for j, name in enumerate(sets):
             for i, timing in enumerate(("onset", "conc")):
                 X_tr = np.column_stack([d["tr"][f"{f}_{timing}"] for f in INDEX_SETS[name]])
@@ -100,8 +110,9 @@ def residual_skill(trend_anom: np.ndarray, sie_anom: np.ndarray, idx_onset: Dict
          "r2_residual": (("timing", "set", "split"), r2_resid),
          "r2_sie_plus": (("timing", "set", "split"), r2_full),
          "ve_sie": (("timing", "set", "split"), ve_sie),
-         "ve_index": (("timing", "set", "split"), ve_idx)},
-        coords={"timing": ["onset", "conc"], "set": sets, "split": np.arange(n_splits)},
+         "ve_index": (("timing", "set", "split"), ve_idx),
+         "ve_all": (("input", "split"), ve_all), "r2_all": ("split", r2_all)},
+        coords={"timing": ["onset", "conc"], "set": sets, "split": np.arange(n_splits), "input": ["sie"] + all_in},
         attrs={"state": " + ".join(["sie_anom"] + list(extra_state))},
     )
 

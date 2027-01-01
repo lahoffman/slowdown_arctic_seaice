@@ -238,11 +238,18 @@ def _logit(p: np.ndarray) -> np.ndarray:
     return np.log(p / (1 - p))
 
 
+SLOWDOWN_WEIGHT = 1.0      # extra factor on the slowdown class, on top of balanced weights (the CNN uses 1.5); set by 07_baselines.py --slowdown-weight
+
+
 def fit_logistic(X_tr: np.ndarray, y_tr: np.ndarray, X_te: np.ndarray,
                  C: float = 1.0) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Standardise on train, fit balanced logistic regression, return scores + coefs."""
     mu, sd = X_tr.mean(0), X_tr.std(0) + 1e-12
-    clf = LogisticRegression(class_weight="balanced", C=C, max_iter=2000)
+    weights = "balanced"
+    if SLOWDOWN_WEIGHT != 1.0:
+        n, n1 = len(y_tr), float(np.sum(y_tr == 1))
+        weights = {0: n / (2 * (n - n1)), 1: SLOWDOWN_WEIGHT * n / (2 * n1)}
+    clf = LogisticRegression(class_weight=weights, C=C, max_iter=2000)
     clf.fit((X_tr - mu) / sd, y_tr)
     return (clf.predict_proba((X_tr - mu) / sd)[:, 1],
             clf.predict_proba((X_te - mu) / sd)[:, 1],

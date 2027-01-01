@@ -60,6 +60,8 @@ def parse_args():
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--start-year", type=int, default=START_YEAR)
     p.add_argument("--end-year", type=int, default=END_YEAR)
+    p.add_argument("--slowdown-weight", type=float, default=1.0,
+                   help="extra weight on the slowdown class in the logistic regressions, on top of balanced weights (the CNN uses 1.5)")
     p.add_argument("--n-boot", type=int, default=1000,
                    help="bootstrap / random-classifier draws (default 1000)")
     p.add_argument("--no-cnn", action="store_true",
@@ -84,6 +86,7 @@ def parse_args():
 def main():
     st.paper_rc()
     args = parse_args()
+    bl.SLOWDOWN_WEIGHT = args.slowdown_weight
     out_dir = OUT_DIR / args.tag if args.tag else OUT_DIR
     CNN_PRED_DIR = paths.cesm2le_predictions_dir(args.cnn_tag)
     out_dir.mkdir(parents=True, exist_ok=True)

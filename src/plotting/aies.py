@@ -20,7 +20,8 @@ def _scaled(a, scale):
     return np.clip(a / (scale + 1e-12), -1, 1)
 
 
-def fig_composite_before_after(before: Dict, after: Dict, labels=("window t to t+9", "window t+1 to t+10")):
+@st.larger_text(3)
+def fig_composite_before_after(before: Dict, after: Dict, labels=("trend initialized from year t", "trend initialized from year t+1")):
     """
     Composite SST and relevance for correctly predicted slowdowns, for two networks.
 
@@ -325,4 +326,73 @@ def fig_observations(ds: xr.Dataset, predictor: str = "logit_sie_anom"):
         handles.pop(1)
     fig.tight_layout(rect=(0, 0, 1, 0.9))
     fig.legend(handles=handles, frameon=False, ncol=3, loc="upper center", bbox_to_anchor=(0.5, 1.0))
+    return fig
+
+
+REGION_COLORS = {"arctic": "#0072B2", "north_pacific": "#009E73", "tropical_pacific": "#E69F00", "north_atlantic": "#CC79A7",
+                 "nino4": "#D55E00", "nino34": "#882255", "nino3": "#56B4E9", "nino12": "#000000", "not_arctic": "#999999"}
+REGION_NAMES = {"arctic": "Arctic", "north_pacific": "North Pacific", "tropical_pacific": "tropical Pacific", "north_atlantic": "North Atlantic",
+                "nino4": "Niño 4", "nino34": "Niño 3.4", "nino3": "Niño 3", "nino12": "Niño 1+2", "not_arctic": "outside the Arctic"}
+
+
+def _violins(ax, data: Dict[str, np.ndarray], order):
+    """One violin per region in its colour, with the median as a white dot."""
+    for i, r in enumerate(order):
+        v = np.asarray(data[r], float); v = v[np.isfinite(v)]
+        if v.size < 2:
+            continue
+        parts = ax.violinplot([v], positions=[i], widths=0.8, showextrema=False)
+        for b in parts["bodies"]:
+            b.set_facecolor(REGION_COLORS[r]); b.set_edgecolor(st.INK); b.set_alpha(0.85); b.set_linewidth(0.8)
+        ax.scatter(i, np.median(v), s=45, color="w", edgecolor=st.INK, linewidth=1.0, zorder=4)
+    ax.set_xticks(range(len(order)))
+    ax.set_xticklabels([REGION_NAMES[r].replace(" ", "\n", 1) for r in order], rotation=0)
+    st.tidy(ax)
+
+
+@st.larger_text(3)
+def fig_xai_regions(lat, lon, lrp_map, boxes: Dict[str, Dict], relevance: Dict[str, np.ndarray], occlusion: Dict[str, np.ndarray]):
+    """
+    Where the XAI map puts relevance, and which regions the CNN depends on.
+    (a) the regions; (b) composite LRP-z relevance for correctly predicted slowdowns (mean over the CNNs, on a scale of -1 to 1);
+    (c) area-weighted mean absolute relevance in each region, in the units of the colour scale, one value per CNN;
+    (d) change in AUROC when the region is set to zero, one value per CNN.
+
+    Args:
+        boxes: {region: {'lat': (a, b), 'lon': (c, d)}} with lon in 0 to 360.
+        relevance, occlusion: {region: array over CNNs}. A region without a box (everything outside the Arctic) is drawn in (c) and (d) only.
+    """
+    from matplotlib.patches import Rectangle
+    fig = plt.figure(figsize=(17, 12.5))
+    gs = fig.add_gridspec(2, 2, height_ratios=[1, 1.05], hspace=0.42, wspace=0.16)
+    kw = dict(transform=maps.ccrs.PlateCarree()) if maps.HAS_CARTOPY else {}
+    ax = maps.map_axes(fig, gs[0, 0])
+    maps.global_map(ax, lon, lat, np.full((len(lat), len(lon)), np.nan), "Greys", 0, 1, cbar=False)
+    for r, b in boxes.items():
+        (la0, la1), (lo0, lo1) = b["lat"], b["lon"]
+        lo0, lo1 = max(lo0, 0.5), min(lo1, 359.5)
+        big = not r.startswith("nino")
+        ax.add_patch(Rectangle((lo0, la0), lo1 - lo0, la1 - la0, facecolor=REGION_COLORS[r] if big else "none", alpha=0.45 if big else 1.0,
+                               edgecolor=REGION_COLORS[r], lw=1.5 if big else 2.4, zorder=3 if big else 5, label=REGION_NAMES[r], **kw))
+    ax.legend(frameon=False, ncol=4, loc="upper center", bbox_to_anchor=(0.5, -0.04), handlelength=1.2, columnspacing=1.0)
+    ax.set_title("(a)", loc="left", weight="bold")
+    bx = maps.map_axes(fig, gs[0, 1])
+    im = maps.global_map(bx, lon, lat, lrp_map, st.CMAP_LRP_SIGNED, -1, 1, cbar=False)
+    for r, b in boxes.items():
+        (la0, la1), (lo0, lo1) = b["lat"], b["lon"]
+        lo0, lo1 = max(lo0, 0.5), min(lo1, 359.5)
+        bx.add_patch(Rectangle((lo0, la0), lo1 - lo0, la1 - la0, fill=False, edgecolor=REGION_COLORS[r], lw=1.4, zorder=5, **kw))
+    fig.colorbar(im, ax=bx, orientation="horizontal", fraction=0.05, pad=0.06, shrink=0.7, label="relevance (scaled to the 99th percentile)")
+    bx.set_title("(b)", loc="left", weight="bold")
+    order = [r for r in REGION_COLORS if r in relevance]
+    cx = fig.add_subplot(gs[1, 0]); _violins(cx, relevance, order)
+    cx.set_ylabel("area-weighted mean absolute relevance\n(units of the color scale)"); cx.set_ylim(0, None)
+    cx.set_title("(c)", loc="left", weight="bold")
+    order = [r for r in REGION_COLORS if r in occlusion]
+    dx = fig.add_subplot(gs[1, 1]); _violins(dx, occlusion, order)
+    dx.axhline(0, color=st.INK, lw=0.8, ls="--", zorder=1)
+    dx.set_ylabel("change in AUROC when the\nregion is set to zero")
+    dx.set_title("(d)", loc="left", weight="bold")
+    for a2 in (cx, dx):
+        plt.setp(a2.get_xticklabels(), fontsize=plt.rcParams["xtick.labelsize"] - 3)
     return fig
