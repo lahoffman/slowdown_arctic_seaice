@@ -21,6 +21,7 @@ MAIN = {
     "Fig_5.png": dict(kind="diagnostic", src="aies_observations_oisst.png", needs="13_paper_figures.py observations"),
 }
 
+# The four methods for non-slowdowns (S10) and the slowdown and non-slowdown composites (S11) come straight after S9; the rest moved up by two.
 # Renumbered on 1 January: the two-window figure and the composites (old main Fig 3, maps only) now come before the four XAI methods.
 SUPPLEMENT = {
     "Fig_S1.pdf": dict(kind="make_figure", ids=["S1"], args=OFF1, needs="labels"),
@@ -32,14 +33,14 @@ SUPPLEMENT = {
     "Fig_S7.png": dict(kind="diagnostic", src="aies_models_two_windows.png", needs="13_paper_figures.py two_windows"),
     "Fig_S8.png": dict(kind="diagnostic", src="aies_composites_two_windows.png", needs="13_paper_figures.py composites"),
     "Fig_S9.png": dict(kind="diagnostic", src="xai_compare_all_cnns_off1.png", needs="05b_xai_compare.py --tag off1 for all splits and runs, then 17_attribution_all_cnns.py --tag off1"),
-    "Fig_S10.png": dict(kind="diagnostic", src="aies_cnn_variants.png", needs="13_paper_figures.py cnn_variants"),
-    "Fig_S11.png": dict(kind="diagnostic", src="aies_trend_regression.png", needs="13_paper_figures.py trend_regression"),
-    "Fig_S12.png": dict(kind="diagnostic", src="aies_tails.png", needs="13_paper_figures.py tails"),
-    "Fig_S13.pdf": dict(kind="make_figure", ids=["S18"], args=[], needs="02_obs_compare_products"),
-    "Fig_S14.pdf": dict(kind="make_figure", ids=["S19"], args=[], needs="09_obs_forced_removal"),
-    "Fig_S15.png": dict(kind="diagnostic", src="aies_observations_ersst.png", needs="13_paper_figures.py observations_ersst"),
-    "Fig_S16.png": dict(kind="diagnostic", src="aies_relevance_two_groups.png", needs="13_paper_figures.py relevance_two_groups"),
-    "Fig_S17.png": dict(kind="diagnostic", src="xai_compare_all_cnns_off1_true_negatives.png", needs="17_attribution_all_cnns.py --tag off1 (after 05b_xai_compare.py saved the non-slowdown maps)"),
+    "Fig_S10.png": dict(kind="diagnostic", src="xai_compare_all_cnns_off1_true_negatives.png", needs="17_attribution_all_cnns.py --tag off1 (after 05b_xai_compare.py saved the non-slowdown maps for all 45 CNNs)"),
+    "Fig_S11.png": dict(kind="diagnostic", src="aies_composites_two_groups.png", needs="13_paper_figures.py composites_two_groups"),
+    "Fig_S12.png": dict(kind="diagnostic", src="aies_cnn_variants.png", needs="13_paper_figures.py cnn_variants"),
+    "Fig_S13.png": dict(kind="diagnostic", src="aies_trend_regression.png", needs="13_paper_figures.py trend_regression"),
+    "Fig_S14.png": dict(kind="diagnostic", src="aies_tails.png", needs="13_paper_figures.py tails"),
+    "Fig_S15.pdf": dict(kind="make_figure", ids=["S18"], args=[], needs="02_obs_compare_products"),
+    "Fig_S16.pdf": dict(kind="make_figure", ids=["S19"], args=[], needs="09_obs_forced_removal"),
+    "Fig_S17.png": dict(kind="diagnostic", src="aies_observations_ersst.png", needs="13_paper_figures.py observations_ersst"),
 }
 
 MANIFEST = {**SUPPLEMENT, **MAIN}

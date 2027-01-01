@@ -100,7 +100,10 @@ def xai_regions():
         p = stats.ttest_1samp(s, 0.0).pvalue if np.isfinite(s).sum() > 1 else np.nan
         lines.append(f"| {r} | {np.median(rel[r]):.3f} | {rel[r].min():.3f} to {rel[r].max():.3f} | {np.nanmedian(o):+.4f} | {np.nanmin(o):+.4f} to {np.nanmax(o):+.4f} | {p:.3f} |")
     (OUT / "aies_xai_regions.md").write_text("\n".join(lines) + "\n"); print("\n".join(lines))
-    return aies.fig_xai_regions(lat, lon, m, boxes, rel, occ), "aies_xai_regions.png"
+    old = aies.fig_xai_regions(lat, lon, m, boxes, rel, occ)                      # earlier four-panel version with the Niño regions, kept
+    old.savefig(OUT / "aies_xai_regions_with_nino.png", dpi=300, bbox_inches="tight")
+    main = {r: boxes[r] for r in ("arctic", "north_pacific", "tropical_pacific", "north_atlantic")}
+    return aies.fig_xai_regions_wide(lat, lon, m, main, rel, occ), "aies_xai_regions.png"
 
 
 def relevance_two_groups():
@@ -230,7 +233,18 @@ def s9():
     return fig, "aies_composites_two_windows.png"
 
 
-BUILDERS = {"inputs": fig3, "inputs_with_occlusion": inputs_with_occlusion, "xai_regions": xai_regions, "relevance_two_groups": relevance_two_groups, "observations": fig4, "composites": s9, "cnn_variants": s1, "two_windows": s14, "trend_regression": trend_regression,
+def composites_two_groups():
+    """Supplement: composite SST input and LRP-z relevance for correctly predicted slowdowns and non-slowdowns (trend from year t+1)."""
+    import make_figure as mf
+    acc = mf.Data(mf.parse_args(["--tag", "off1", "--trend-offset", "1"])).pass_over_splits()["acc"]
+    fig, stats = aies.fig_composites_two_groups(acc.result("TP", normalise=False), acc.result("TN", normalise=False))
+    lines = ["# Composite SST and LRP-z relevance: correctly predicted slowdowns and correctly predicted non-slowdowns (SST-map CNN, trend from year t+1)\n"]
+    lines += [f"- {k}: {v:+.2f}" for k, v in stats.items()]
+    (OUT / "aies_composites_two_groups.md").write_text("\n".join(lines) + "\n"); print("\n".join(lines))
+    return fig, "aies_composites_two_groups.png"
+
+
+BUILDERS = {"inputs": fig3, "inputs_with_occlusion": inputs_with_occlusion, "xai_regions": xai_regions, "relevance_two_groups": relevance_two_groups, "composites_two_groups": composites_two_groups, "observations": fig4, "composites": s9, "cnn_variants": s1, "two_windows": s14, "trend_regression": trend_regression,
             "tails": s6,
             "observations_ersst": s13}
 

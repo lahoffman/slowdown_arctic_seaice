@@ -421,3 +421,67 @@ def fig_relevance_two_groups(lat, lon, slowdown_map, other_map, boxes: Dict[str,
         ax.set_title(letter, loc="left", weight="bold")
     fig.colorbar(im, ax=axes, orientation="horizontal", fraction=0.05, pad=0.08, shrink=0.45, label="relevance (scaled to the 99th percentile)")
     return fig
+
+
+@st.larger_text(3)
+def fig_xai_regions_wide(lat, lon, lrp_map, boxes: Dict[str, Dict], relevance: Dict[str, np.ndarray], occlusion: Dict[str, np.ndarray]):
+    """
+    Main Fig 4. (a) composite LRP-z relevance for correctly predicted slowdowns with the regions outlined, across the top row;
+    (b) area-weighted mean absolute relevance in each region, one value per CNN; (c) change in AUROC when the region is set to zero.
+    Only the regions in ``boxes`` and 'not_arctic' are drawn. ``fig_xai_regions`` is the earlier four-panel version with the Niño regions.
+    """
+    from matplotlib.lines import Line2D
+    from matplotlib.patches import Rectangle
+    keep = [r for r in REGION_COLORS if r in boxes or r == "not_arctic"]
+    fig = plt.figure(figsize=(17, 15))
+    gs = fig.add_gridspec(2, 2, height_ratios=[1.25, 1], hspace=0.3, wspace=0.28)
+    kw = dict(transform=maps.ccrs.PlateCarree()) if maps.HAS_CARTOPY else {}
+    ax = maps.map_axes(fig, gs[0, :])
+    im = maps.global_map(ax, lon, lat, lrp_map, st.CMAP_LRP_SIGNED, -1, 1, cbar=False)
+    for r, b in boxes.items():
+        (la0, la1), (lo0, lo1) = b["lat"], b["lon"]
+        lo0, lo1 = max(lo0, 0.5), min(lo1, 359.5)
+        ax.add_patch(Rectangle((lo0, la0), lo1 - lo0, la1 - la0, fill=False, edgecolor=REGION_COLORS[r], lw=2.6, zorder=5, **kw))
+    ax.legend(handles=[Line2D([], [], color=REGION_COLORS[r], lw=3, label=REGION_NAMES[r]) for r in boxes], frameon=False, ncol=len(boxes),
+              loc="upper center", bbox_to_anchor=(0.5, -0.03), handlelength=1.4, columnspacing=1.4)
+    fig.colorbar(im, ax=ax, orientation="vertical", fraction=0.025, pad=0.02, shrink=0.8, label="relevance (scaled to the 99th percentile)")
+    ax.set_title("(a)", loc="left", weight="bold")
+    for j, (data, ylab, letter) in enumerate(((relevance, "area-weighted mean absolute relevance\n(units of the color scale)", "(b)"),
+                                              (occlusion, "change in AUROC when the\nregion is set to zero", "(c)"))):
+        order = [r for r in keep if r in data]
+        a2 = fig.add_subplot(gs[1, j]); _violins(a2, data, order)
+        a2.set_xticklabels([REGION_NAMES[r] for r in order], rotation=30, ha="right", rotation_mode="anchor")
+        a2.set_ylabel(ylab); a2.set_title(letter, loc="left", weight="bold")
+        if j == 0:
+            a2.set_ylim(0, None)
+        else:
+            a2.axhline(0, color=st.INK, lw=0.8, ls="--", zorder=1)
+    return fig
+
+
+@st.larger_text(2)
+def fig_composites_two_groups(slow: Dict, other: Dict):
+    """
+    Composite SST input (top row) and LRP-z relevance (bottom row) for correctly predicted slowdowns (left) and
+    correctly predicted non-slowdowns (right). ``slow`` and ``other`` come from CompositeAccumulator.result(..., normalise=False).
+    Each map is divided by the 97th percentile of its own absolute value. Returns (fig, dict of amplitudes and pattern correlations).
+    """
+    names = ("correctly predicted slowdowns", "correctly predicted non-slowdowns")
+    p97 = lambda a: float(np.nanpercentile(np.abs(a), 97))
+    fig = plt.figure(figsize=(13, 8.6))
+    for col, (comp, lab) in enumerate(((slow, names[0]), (other, names[1]))):
+        ax = maps.map_axes(fig, 2, 2, col + 1)
+        maps.sst_panel(ax, comp["lon"], comp["lat"], _scaled(comp["sst"], p97(comp["sst"])), f"({'ab'[col]}) SST, {lab}")
+        ax = maps.map_axes(fig, 2, 2, col + 3)
+        maps.lrp_panel(ax, comp["lon"], comp["lat"], _scaled(comp["lrp"], p97(comp["lrp"])), f"({'cd'[col]}) relevance, {lab}")
+    fig.subplots_adjust(hspace=0.3)
+
+    def corr(a, b):
+        k = np.isfinite(a) & np.isfinite(b)
+        return float(np.corrcoef(a[k], b[k])[0, 1])
+    stats = {"sst amplitude, non-slowdowns as a share of slowdowns": p97(other["sst"]) / p97(slow["sst"]),
+             "relevance amplitude, non-slowdowns as a share of slowdowns": p97(other["lrp"]) / p97(slow["lrp"]),
+             "pattern correlation of the two SST composites": corr(slow["sst"], other["sst"]),
+             "pattern correlation of the two relevance composites": corr(slow["lrp"], other["lrp"]),
+             "pattern correlation of the absolute values of the two relevance composites": corr(np.abs(slow["lrp"]), np.abs(other["lrp"]))}
+    return fig, stats
