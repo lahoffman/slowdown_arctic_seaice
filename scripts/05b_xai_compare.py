@@ -82,6 +82,7 @@ def main():
             thr_file = paths.cesm2le_predictions_dir(a.tag) / f"cnn_prediction_cesm2le_M{k}_{r}.nc"
             thr = float(xr.open_dataset(thr_file)["threshold"]) if thr_file.exists() else 0.5
             tp = (y_tr == 1) & (prob >= thr); pos = y_tr == 1
+            tn = (y_tr == 0) & (prob < thr)                                   # correctly predicted non-slowdowns
             print(f"\nsplit {k} run {r}: {y_tr.size} samples, {pos.sum()} positives, {tp.sum()} TP at thr {thr:.2f}")
             logits = strip_sigmoid(model)
             comps = {}
@@ -94,15 +95,18 @@ def main():
                     print(f"  {m:22s} FAILED: relevance has shape {rel.shape}, expected (samples, lat, lon)"); continue
                 comps[m] = dict(tp=xm.composite(rel, tp), pos=xm.composite(rel, pos),
                                 tp_abs=np.nanmean(np.abs(rel[tp]), axis=0),          # absolute relevance of each slowdown, then the mean (no cancelling between slowdowns)
+                                tn=xm.composite(rel, tn), tn_abs=np.nanmean(np.abs(rel[tn]), axis=0),
                                 share=xm.region_share(xm.composite(rel, tp, normalise=False), lat, lon, ocean=ocean))
                 print(f"  {m:22s} done; Arctic share of |R| over TP {comps[m]['share']['arctic']:.2f}", flush=True)
             if not comps:
                 continue
             ds = xr.Dataset({f"{m}_tp": (("lat", "lon"), comps[m]["tp"]) for m in comps}
                             | {f"{m}_pos": (("lat", "lon"), comps[m]["pos"]) for m in comps}
-                            | {f"{m}_tp_abs": (("lat", "lon"), comps[m]["tp_abs"]) for m in comps},
+                            | {f"{m}_tp_abs": (("lat", "lon"), comps[m]["tp_abs"]) for m in comps}
+                            | {f"{m}_tn": (("lat", "lon"), comps[m]["tn"]) for m in comps}
+                            | {f"{m}_tn_abs": (("lat", "lon"), comps[m]["tn_abs"]) for m in comps},
                             coords={"lat": lat, "lon": lon})
-            ds.attrs.update(split=k, run=r, threshold=thr, n_tp=int(tp.sum()))
+            ds.attrs.update(split=k, run=r, threshold=thr, n_tp=int(tp.sum()), n_tn=int(tn.sum()))
             ds.to_netcdf(out_dir / f"xai_composites_split{k}_run{r}.nc")
             corr = xm.spatial_correlation({m: comps[m]["tp"] for m in comps}, ocean)
             occ = None

@@ -61,7 +61,8 @@ def _region_outlines(ax, boxes: dict):
 
 
 @st.larger_text(4)
-def plot_xai_compare_all(mean_maps: dict, n_used: dict, rel: dict, occ, regs, boxes: dict, lat, lon, out_png, n_total: int):
+def plot_xai_compare_all(mean_maps: dict, n_used: dict, rel: dict, occ, regs, boxes: dict, lat, lon, out_png, n_total: int,
+                         ylabel="absolute relevance per ocean grid cell\n(1 = mean of all ocean grid cells)", ref_label="mean over all ocean grid cells"):
     """Same layout as plot_xai_compare, for every CNN together.
 
     Args:
@@ -88,12 +89,12 @@ def plot_xai_compare_all(mean_maps: dict, n_used: dict, rel: dict, occ, regs, bo
         v = rel[m]; xs = x + (i - n / 2) * w
         ax.bar(xs, np.nanmedian(v, axis=0), width=w * 0.95, color=st.CATEGORICAL[i % len(st.CATEGORICAL)], label=LABELS.get(m, m))
         ax.vlines(xs, np.nanmin(v, axis=0), np.nanmax(v, axis=0), color=st.INK, lw=1.0, zorder=3)
-    ax.axhline(1, color=st.INK, lw=1.5, ls="--", zorder=4, label="mean over all ocean grid cells")
+    ax.axhline(1, color=st.INK, lw=1.5, ls="--", zorder=4, label=ref_label)
     for xv in x[:-1] + 0.5:
         ax.axvline(xv, color=st.GRID, lw=1.0, zorder=0)
     ax.set_xlim(-0.5, len(regs) - 0.5)
     ax.set_xticks(x); ax.set_xticklabels([REG.get(r, r) for r in regs])
-    ax.set_ylabel("absolute relevance per ocean grid cell\n(1 = mean of all ocean grid cells)")
+    ax.set_ylabel(ylabel)
     ax2 = ax.twinx(); xo = x + (n / 2) * w
     ax2.vlines(xo, np.nanmin(occ, axis=0), np.nanmax(occ, axis=0), color=st.C_EVENT, lw=1.5, zorder=4)
     ax2.scatter(xo, np.nanmedian(occ, axis=0), marker="D", s=70, color=st.C_EVENT, zorder=5, label="change in AUROC, region set to zero")

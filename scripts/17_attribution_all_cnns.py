@@ -45,15 +45,18 @@ def read_summary(text: str):
     return out, area, corr
 
 
-def mean_maps(files, methods):
-    """Mean over CNNs of each CNN's normalised composite over correctly predicted slowdowns; returns maps, count per method, lat, lon."""
+def mean_maps(files, methods, group="tp"):
+    """Mean over CNNs of each CNN's normalised composite; returns maps, count per method, lat, lon.
+
+    group: "tp" for correctly predicted slowdowns, "tn" for correctly predicted non-slowdowns.
+    """
     import xarray as xr
     acc = {m: [] for m in methods}; lat = lon = None
     for f in files:
         ds = xr.open_dataset(f); lat, lon = ds["lat"].values, ds["lon"].values
         for m in methods:
-            if f"{m}_tp" in ds:
-                a = ds[f"{m}_tp"].values
+            if f"{m}_{group}" in ds:
+                a = ds[f"{m}_{group}"].values
                 if np.isfinite(a).all() and np.any(a != 0):
                     acc[m].append(a)
     return {m: np.mean(v, axis=0) for m, v in acc.items() if v}, {m: len(v) for m, v in acc.items()}, lat, lon
@@ -148,9 +151,27 @@ def main():
 
     st.paper_rc()
     out, boxes = paths.FIGURES_DIR / "diagnostics", {r: BOXES[r] for r in area}
-    if per_slowdown:                                                             # both versions are drawn, so either can be used
-        plot.plot_xai_compare_all(maps_, n_used, abs_cell, occ, list(area), boxes, lat, lon, out / f"xai_compare_all_cnns_{a.tag}.png", n_total=len(cnns))
+    area_kw = dict(ylabel="area-weighted mean absolute relevance\n(1 = mean over the whole ocean)", ref_label="mean over the whole ocean")
+    if per_slowdown:                                                             # every version is drawn, so any of them can be used
+        plot.plot_xai_compare_all(maps_, n_used, abs_area, occ, list(area), boxes, lat, lon, out / f"xai_compare_all_cnns_{a.tag}.png", n_total=len(cnns), **area_kw)
+        plot.plot_xai_compare_all(maps_, n_used, abs_cell, occ, list(area), boxes, lat, lon, out / f"xai_compare_all_cnns_{a.tag}_per_grid_cell.png", n_total=len(cnns))
         plot.plot_xai_compare_all(maps_, n_used, rel, occ, list(area), boxes, lat, lon, out / f"xai_compare_all_cnns_{a.tag}_signed_composite.png", n_total=len(cnns))
+        with xr.open_dataset(files[0]) as d0:
+            has_tn = any(f"{m}_tn_abs" in d0 for m in methods)
+        if has_tn:                                                               # correctly predicted non-slowdowns, same layout
+            maps_tn, n_tn, _, _ = mean_maps(files, methods, "tn")
+            ones, cosw = np.ones(ocean.shape), np.cos(np.deg2rad(lat))[:, None] * np.ones((1, len(lon)))
+            tn_area, tn_cell = regional_means(files, methods, masks, ocean, cosw, "tn_abs"), regional_means(files, methods, masks, ocean, ones, "tn_abs")
+            extra = []
+            for title, tab in (("Correctly predicted non-slowdowns: absolute relevance of each sample, weighted by the area of each grid cell, relative to the whole ocean", tn_area),
+                               ("Correctly predicted non-slowdowns: same, per ocean grid cell", tn_cell)):
+                extra += [f"\n## {title}\n", "| | " + " | ".join(area) + " |", "|---|" + "---|" * len(area)]
+                extra += [f"| {m} | " + " | ".join(f"{np.nanmedian(tab[m][:, j]):.2f} ({np.nanmin(tab[m][:, j]):.2f} to {np.nanmax(tab[m][:, j]):.2f})" for j in range(len(area))) + " |" for m in methods]
+            with open(d / "xai_all_cnns_summary.md", "a") as fh:
+                fh.write("\n".join(extra) + "\n")
+            print("\n".join(extra))
+            plot.plot_xai_compare_all({m: maps_tn[m] for m in methods if m in maps_tn}, n_tn, tn_area, occ, list(area), boxes, lat, lon,
+                                      out / f"xai_compare_all_cnns_{a.tag}_true_negatives.png", n_total=len(cnns), **area_kw)
     else:
         plot.plot_xai_compare_all(maps_, n_used, rel, occ, list(area), boxes, lat, lon, out / f"xai_compare_all_cnns_{a.tag}.png", n_total=len(cnns))
 
