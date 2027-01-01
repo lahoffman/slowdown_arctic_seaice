@@ -115,7 +115,8 @@ def _auroc(tab, model):
 
 
 @st.larger_text(4)
-def fig_models_two_windows(base_dt0: xr.Dataset, base_dt1: xr.Dataset, occlusion: Dict[str, xr.Dataset]):
+def fig_models_two_windows(base_dt0: xr.Dataset, base_dt1: xr.Dataset, occlusion: Dict[str, xr.Dataset],
+                           labels: Sequence[str] = ("trend window t to t+9", "trend window t+1 to t+10")):
     """
     (a) Test AUROC of the same models on the two trend windows; (b) change in the CNN's AUROC when one
     region of the SST map is set to zero, for the CNN trained on each window.
@@ -123,6 +124,7 @@ def fig_models_two_windows(base_dt0: xr.Dataset, base_dt1: xr.Dataset, occlusion
     Args:
         base_dt0, base_dt1: baselines tables whose cnn_median row is the SST-map CNN on that window.
         occlusion: {"window t to t+9": stack, "window t+1 to t+10": stack}, each with value(metric, region, split, run).
+        labels: legend names of the two tables in (a), so the same figure can compare two trend lengths.
     """
     rows = [(f"Logistic regression, {lab}", m) for m, lab in LOGISTIC.items() if m != "logit_sie_ipo"] + [("CNN, JJA SST map", "cnn_median")]
     rows = [r for r in rows if r[1] in base_dt0.model.values and r[1] in base_dt1.model.values]
@@ -132,8 +134,8 @@ def fig_models_two_windows(base_dt0: xr.Dataset, base_dt1: xr.Dataset, occlusion
         ax.plot([np.nanmedian(v0), np.nanmedian(v1)], [i, i], color=st.MUTED, lw=1.5, zorder=2)
         ax.scatter(v0, np.full(v0.size, i - 0.14), s=10, color=C0, alpha=0.35, zorder=3)
         ax.scatter(v1, np.full(v1.size, i + 0.14), s=10, color=C1, alpha=0.35, zorder=3)
-        ax.scatter(np.nanmedian(v0), i, s=90, color=C0, edgecolor="k", linewidth=0.6, zorder=4, label="trend window t to t+9" if i == 0 else None)
-        ax.scatter(np.nanmedian(v1), i, s=90, color=C1, edgecolor="k", linewidth=0.6, zorder=4, label="trend window t+1 to t+10" if i == 0 else None)
+        ax.scatter(np.nanmedian(v0), i, s=90, color=C0, edgecolor="k", linewidth=0.6, zorder=4, label=labels[0] if i == 0 else None)
+        ax.scatter(np.nanmedian(v1), i, s=90, color=C1, edgecolor="k", linewidth=0.6, zorder=4, label=labels[1] if i == 0 else None)
     ax.axvline(0.5, color=st.INK, ls=":", lw=1)
     ax.set_yticks(range(len(rows)))
     ax.set_yticklabels([r[0] for r in rows])
