@@ -103,6 +103,35 @@ def xai_regions():
     return aies.fig_xai_regions(lat, lon, m, boxes, rel, occ), "aies_xai_regions.png"
 
 
+def relevance_two_groups():
+    """Supplement: LRP-z relevance for correctly predicted slowdowns and for correctly predicted non-slowdowns, mean over the 45 CNNs."""
+    import netCDF4 as nc
+    from src.analysis.occlusion import NINO_REGIONS, REGIONS
+    files = sorted((paths.RESULTS_DIR / "xai_compare" / "off1").glob("xai_composites_split*_run*.nc"))
+    if not files:
+        raise FileNotFoundError("results/xai_compare/off1/xai_composites_split*_run*.nc (05b_xai_compare.py --tag off1)")
+    with nc.Dataset(paths.LANDMASK_FILE) as g:
+        ocean = np.array(g["landmask"][:]) != 1
+    boxes = {r: REGIONS[r] for r in ("arctic", "north_pacific", "tropical_pacific", "north_atlantic")} | dict(NINO_REGIONS)
+    out = {}
+    for key in ("lrp_z_tp", "lrp_z_tn"):
+        stack = []
+        for f in files:
+            ds = xr.open_dataset(f); lat, lon = ds["lat"].values, ds["lon"].values
+            if key not in ds:
+                raise KeyError(f"{key} is not in {f.name}: rerun 05b_xai_compare.py --tag off1 for all splits and runs")
+            stack.append(ds[key].values)
+        m = np.nanmean(stack, axis=0)
+        out[key] = np.clip(m / np.nanpercentile(np.abs(m[ocean & (m != 0)]), 99), -1, 1)
+    r = np.corrcoef(out["lrp_z_tp"][ocean], out["lrp_z_tn"][ocean])[0, 1]
+    ra = np.corrcoef(np.abs(out["lrp_z_tp"][ocean]), np.abs(out["lrp_z_tn"][ocean]))[0, 1]
+    txt = (f"# LRP-z relevance, mean over {len(files)} CNNs: correctly predicted slowdowns and correctly predicted non-slowdowns\n\n"
+           f"- correlation between the two maps over ocean grid cells: {r:+.2f}\n"
+           f"- correlation between their absolute values: {ra:+.2f}\n")
+    (OUT / "aies_relevance_two_groups.md").write_text(txt); print(txt)
+    return aies.fig_relevance_two_groups(lat, lon, out["lrp_z_tp"], out["lrp_z_tn"], boxes), "aies_relevance_two_groups.png"
+
+
 def trend_regression():
     resid = {w: xr.open_dataset(paths.RESULTS_DIR / "residual" / f"w{w}_off1" / "residual_skill.nc").load() for w in LENGTHS}
     return aies.fig_trend_regression(resid), "aies_trend_regression.png"
@@ -201,7 +230,7 @@ def s9():
     return fig, "aies_composites_two_windows.png"
 
 
-BUILDERS = {"inputs": fig3, "inputs_with_occlusion": inputs_with_occlusion, "xai_regions": xai_regions, "observations": fig4, "composites": s9, "cnn_variants": s1, "two_windows": s14, "trend_regression": trend_regression,
+BUILDERS = {"inputs": fig3, "inputs_with_occlusion": inputs_with_occlusion, "xai_regions": xai_regions, "relevance_two_groups": relevance_two_groups, "observations": fig4, "composites": s9, "cnn_variants": s1, "two_windows": s14, "trend_regression": trend_regression,
             "tails": s6,
             "observations_ersst": s13}
 

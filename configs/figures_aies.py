@@ -38,6 +38,8 @@ SUPPLEMENT = {
     "Fig_S13.pdf": dict(kind="make_figure", ids=["S18"], args=[], needs="02_obs_compare_products"),
     "Fig_S14.pdf": dict(kind="make_figure", ids=["S19"], args=[], needs="09_obs_forced_removal"),
     "Fig_S15.png": dict(kind="diagnostic", src="aies_observations_ersst.png", needs="13_paper_figures.py observations_ersst"),
+    "Fig_S16.png": dict(kind="diagnostic", src="aies_relevance_two_groups.png", needs="13_paper_figures.py relevance_two_groups"),
+    "Fig_S17.png": dict(kind="diagnostic", src="xai_compare_all_cnns_off1_true_negatives.png", needs="17_attribution_all_cnns.py --tag off1 (after 05b_xai_compare.py saved the non-slowdown maps)"),
 }
 
 MANIFEST = {**SUPPLEMENT, **MAIN}

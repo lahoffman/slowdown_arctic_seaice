@@ -186,8 +186,8 @@ def fig_inputs(base_dt1: xr.Dataset, occlusion: xr.Dataset = None):
     for y in (len(single) - 0.5, n_logistic - 0.5):
         ax.axhline(y, color=st.GRID, lw=1)
     ax.set_xlabel("AUROC, test members")
-    ax.set_title("(a)", loc="left", weight="bold")
     if two:
+        ax.set_title("(a)", loc="left", weight="bold")
         names = {**REGIONS, "not_arctic": "outside\nthe Arctic"}
         v = occlusion["value"].sel(metric="AUROC")
         bx, regions = axes[1], [r for r in names if r in v["region"].values]
@@ -394,5 +394,30 @@ def fig_xai_regions(lat, lon, lrp_map, boxes: Dict[str, Dict], relevance: Dict[s
     dx.set_ylabel("change in AUROC when the\nregion is set to zero")
     dx.set_title("(d)", loc="left", weight="bold")
     for a2 in (cx, dx):
-        plt.setp(a2.get_xticklabels(), fontsize=plt.rcParams["xtick.labelsize"] - 3)
+        a2.set_xticklabels([REGION_NAMES[r] for r in REGION_COLORS if r in (relevance if a2 is cx else occlusion)],
+                           rotation=40, ha="right", rotation_mode="anchor")
+        plt.setp(a2.get_xticklabels(), fontsize=plt.rcParams["xtick.labelsize"] - 2)
+    return fig
+
+
+@st.larger_text(3)
+def fig_relevance_two_groups(lat, lon, slowdown_map, other_map, boxes: Dict[str, Dict] = None):
+    """
+    LRP-z relevance for (a) correctly predicted slowdowns and (b) correctly predicted non-slowdowns.
+    Each map is the mean over the CNNs, on a scale of -1 to 1 (divided by its own 99th percentile).
+    """
+    from matplotlib.patches import Rectangle
+    fig = plt.figure(figsize=(17, 6.6))
+    gs = fig.add_gridspec(1, 2, wspace=0.08)
+    kw = dict(transform=maps.ccrs.PlateCarree()) if maps.HAS_CARTOPY else {}
+    axes = []
+    for j, (m, letter) in enumerate(((slowdown_map, "(a)"), (other_map, "(b)"))):
+        ax = maps.map_axes(fig, gs[0, j]); axes.append(ax)
+        im = maps.global_map(ax, lon, lat, m, st.CMAP_LRP_SIGNED, -1, 1, cbar=False)
+        for r, b in (boxes or {}).items():
+            (la0, la1), (lo0, lo1) = b["lat"], b["lon"]
+            lo0, lo1 = max(lo0, 0.5), min(lo1, 359.5)
+            ax.add_patch(Rectangle((lo0, la0), lo1 - lo0, la1 - la0, fill=False, edgecolor=REGION_COLORS[r], lw=1.4, zorder=5, **kw))
+        ax.set_title(letter, loc="left", weight="bold")
+    fig.colorbar(im, ax=axes, orientation="horizontal", fraction=0.05, pad=0.08, shrink=0.45, label="relevance (scaled to the 99th percentile)")
     return fig
