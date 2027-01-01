@@ -35,6 +35,7 @@ from src.plotting import aies, style as st
 OUT = paths.FIGURES_DIR / "diagnostics"
 BASE = paths.RESULTS_DIR / "baselines"
 LENGTHS = (3, 5, 10)
+TREND_CNN = "off1"                                                            # CNN that predicts the trend from the SST map alone
 WINDOWS = {"window t to t+9": "rel_base", "window t+1 to t+10": "off1"}      # the SST-map CNN on each window
 
 
@@ -80,14 +81,14 @@ def s13():
 
 
 def slope_scores():
-    """AUROC of the slope CNN scored as a classifier of each tail, one value per network. Also writes a summary."""
+    """AUROC of the CNN that predicts the trend (SST map as its only input), scored as a classifier of each tail, one value per network. Also writes a summary."""
     from sklearn.metrics import roc_auc_score
     labels = paths.CESM2LE_SLOWDOWNS_DIR / "cesm2le_sie_slowdown_relative_SEP_w10_s1_group_off1_1990-2100.nc"
     with xr.open_dataset(labels) as ds:
         sigma = float(np.nanmean(ds["sigma"].values))
-    files = sorted((paths.RESULTS_DIR / "regression" / "off1_aux").glob("pred_split*_run*.npz"))
+    files = sorted((paths.RESULTS_DIR / "regression" / TREND_CNN).glob("pred_split*_run*.npz"))
     if not files:
-        raise FileNotFoundError("results/regression/off1_aux/pred_split*_run*.npz (04_cesm2le_cnn_regress.py)")
+        raise FileNotFoundError(f"results/regression/{TREND_CNN}/pred_split*_run*.npz (04_cesm2le_cnn_regress.py --tag {TREND_CNN})")
     slow, rapid = [], []
     for f in files:
         d = np.load(f)
@@ -99,22 +100,20 @@ def slope_scores():
     lines = ["# CNN with a slope output scored as a classifier (test AUROC, median)\n", "| tail | model | AUROC |", "|---|---|---|",
              f"| slowdown | CNN, slope output | {np.median(slow):.3f} |", f"| slowdown | logistic regression on SIE | {np.median(logit('off1')):.3f} |",
              f"| rapid ice loss | CNN, slope output | {np.median(rapid):.3f} |", f"| rapid ice loss | logistic regression on SIE | {np.median(logit('rile_w10_off1')):.3f} |"]
-    (paths.RESULTS_DIR / "regression" / "off1_aux" / "slope_or_label_summary.md").write_text("\n".join(lines) + "\n")
+    (paths.RESULTS_DIR / "regression" / TREND_CNN / "slope_or_label_summary.md").write_text("\n".join(lines) + "\n")
     return np.array(slow), np.array(rapid)
 
 
 def s1():
     cnn = lambda tag: table(tag)["metric_value"].sel(metric="AUROC", model="cnn_median").values
-    rows = {"CNN, JJA SST map": cnn("off1"), "CNN, JJA SST map and September SIE": cnn("off1_aux"),
-            "CNN, JJA SST map south of 50°N and September SIE": cnn("off1_pacific"),
-            "CNN, JJA SST map and September SIE, slope output": slope_scores()[0],
+    rows = {"CNN, JJA SST map, trained on the slowdown label": cnn("off1"),
+            "CNN, JJA SST map, trained to predict the trend": slope_scores()[0],
             "Logistic regression, September SIE": table("off1")["metric_value"].sel(metric="AUROC", model="logit_sie_anom").values}
     return aies.fig_cnn_variants(rows), "aies_cnn_variants.png"
 
 
 def s6():
-    tails = {"slowdown": {w: table(f"slow_w{w}_off1") for w in LENGTHS},
-             "rapid ice loss": {w: table(f"rile_w{w}_off1") for w in LENGTHS}}
+    tails = {"slowdown": {w: table(f"slow_w{w}_off1") for w in LENGTHS}}        # rapid ice loss (rile_w*_off1) is no longer shown
     return aies.fig_tails(tails), "aies_tails.png"
 
 

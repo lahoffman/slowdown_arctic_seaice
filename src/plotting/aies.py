@@ -185,15 +185,16 @@ def fig_inputs(base_dt1: xr.Dataset, occlusion: xr.Dataset = None):
     ax.set_xlabel("AUROC, test members")
     ax.set_title("(a)", loc="left", weight="bold")
     if two:
-        bx, regions = axes[1], list(REGIONS)
+        names = {**REGIONS, "not_arctic": "outside\nthe Arctic"}
         v = occlusion["value"].sel(metric="AUROC")
+        bx, regions = axes[1], [r for r in names if r in v["region"].values]
         d = (v.sel(region=regions) - v.sel(region="none")).stack(s=("split", "run")).values          # (region, n)
         bx.bar(range(len(regions)), np.nanmedian(d, axis=1), width=0.6, color=st.BLUE, alpha=0.85)
         for j in range(len(regions)):
             bx.scatter(j + np.random.default_rng(j).uniform(-0.2, 0.2, d.shape[1]), d[j], s=10, color=st.BLUE, alpha=0.35, zorder=3)
         bx.axhline(0, color=st.MUTED, lw=0.8)
         bx.set_xticks(range(len(regions)))
-        bx.set_xticklabels([REGIONS[r] for r in regions])
+        bx.set_xticklabels([names[r] for r in regions])
         bx.set_ylabel("change in the CNN's AUROC when the region\nof the SST map is set to zero")
         bx.set_title("(b)", loc="left", weight="bold")
         st.tidy(bx)
@@ -205,7 +206,9 @@ def fig_inputs(base_dt1: xr.Dataset, occlusion: xr.Dataset = None):
 def fig_trend_regression(resid: Dict[int, xr.Dataset], sets: Sequence[str] = ("arctic", "nino34", "ipo", "amo")):
     """
     Linear regression of the trend itself (window starts one year after the input year), for each trend length.
-    (a) R² from SIE alone; (b) R² each SST index adds to SIE alone.
+    (a) R² from SIE alone; (b) variance explained by each SST index in the regression on SIE and that index
+    (Hoffman, Mazloff et al. 2025: prediction with the coefficient of SIE set to zero). Files written before
+    this measure was saved fall back to the R² added to SIE alone.
     """
     lengths = sorted(resid, reverse=True)
     colors = {w: st.CATEGORICAL[i] for i, w in enumerate(lengths)}
@@ -223,7 +226,9 @@ def fig_trend_regression(resid: Dict[int, xr.Dataset], sets: Sequence[str] = ("a
     width = 0.8 / len(lengths)
     for i, w in enumerate(lengths):
         ds = resid[w]
-        d = (ds["r2_sie_plus"].sel(timing="onset", set=list(sets)) - ds["r2_sie"]).values          # (set, split)
+        new = "ve_index" in ds
+        d = (ds["ve_index"].sel(timing="onset", set=list(sets)) if new
+             else ds["r2_sie_plus"].sel(timing="onset", set=list(sets)) - ds["r2_sie"]).values      # (set, split)
         xs = np.arange(len(sets)) + (i - (len(lengths) - 1) / 2) * width
         for j in range(len(sets)):
             bx.scatter(np.full(d.shape[1], xs[j]), d[j], s=16, color=colors[w], alpha=0.5, zorder=3)
@@ -231,7 +236,7 @@ def fig_trend_regression(resid: Dict[int, xr.Dataset], sets: Sequence[str] = ("a
     bx.axhline(0, color=st.MUTED, lw=0.7)
     bx.set_xticks(range(len(sets)))
     bx.set_xticklabels([INDEX_NAMES.get(s, s) for s in sets])
-    bx.set_ylabel("R² added to SIE alone, test members")
+    bx.set_ylabel("variance explained by the SST index in the\nregression with SIE, test members" if new else "R² added to SIE alone, test members")
     bx.set_title("(b)", loc="left", weight="bold")
     bx.legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.12), ncol=3)
     st.tidy(bx)
@@ -241,7 +246,9 @@ def fig_trend_regression(resid: Dict[int, xr.Dataset], sets: Sequence[str] = ("a
 
 def fig_tails(tails: Dict[str, Dict[int, xr.Dataset]]):
     """Test AUROC of logistic regression against trend length, for slowdowns and for rapid ice loss."""
-    fig, axes = plt.subplots(1, 2, figsize=(11, 4.4), sharey=True)
+    n = len(tails)
+    fig, axes = plt.subplots(1, n, figsize=(5.5 * n + (1.5 if n == 1 else 0), 4.4), sharey=True, squeeze=False)
+    axes = axes[0]
     for ax, (tail, tables), lab in zip(axes, tails.items(), "ab"):
         ws = sorted(tables)
         for i, (m, name) in enumerate(LOGISTIC.items()):
@@ -252,11 +259,12 @@ def fig_tails(tails: Dict[str, Dict[int, xr.Dataset]]):
         ax.axhline(0.5, color=st.INK, ls=":", lw=1)
         ax.set_xticks(ws)
         ax.set_xlabel("trend length (years)")
-        ax.set_title(f"({lab}) {tail}", loc="left", weight="bold")
+        if n > 1:
+            ax.set_title(f"({lab}) {tail}", loc="left", weight="bold")
         st.tidy(ax)
     axes[0].set_ylabel("AUROC, test members")
-    fig.legend(*axes[1].get_legend_handles_labels(), frameon=False, fontsize=10, ncol=6, loc="lower center")
-    fig.tight_layout(rect=(0, 0.07, 1, 1))
+    fig.legend(*axes[-1].get_legend_handles_labels(), frameon=False, fontsize=10, ncol=6 if n > 1 else 3, loc="lower center")
+    fig.tight_layout(rect=(0, 0.07 if n > 1 else 0.14, 1, 1))
     return fig
 
 

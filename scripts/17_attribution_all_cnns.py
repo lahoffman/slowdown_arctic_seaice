@@ -5,6 +5,8 @@
 Reads what 05b_xai_compare.py saved (no CNN is loaded, runs in seconds):
   results/xai_compare/<tag>/xai_composites_split{k}_run{r}.nc   map per method and CNN
   results/xai_compare/<tag>/xai_summary.md                      share per region and occlusion per CNN
+Each share of absolute relevance is divided by the region's share of ocean grid cells. This gives the mean
+absolute relevance per ocean grid cell in the region, relative to all ocean grid cells (1 = the same).
 A CNN is left out of a method when its map for that method is empty or not a number.
 
 Outputs: FIGURES_DIR/diagnostics/xai_compare_all_cnns_<tag>.png
@@ -57,13 +59,28 @@ def mean_maps(files, methods):
     return {m: np.mean(v, axis=0) for m, v in acc.items() if v}, {m: len(v) for m, v in acc.items()}, lat, lon
 
 
+def regional_means(files, methods, masks, ocean, weights):
+    """Mean absolute relevance in each region relative to all ocean cells, per CNN, from the saved maps → {method: (CNN, region)}."""
+    import xarray as xr
+    out = {m: [] for m in methods}
+    w = weights * ocean
+    for f in files:
+        ds = xr.open_dataset(f)
+        for m in methods:
+            a = np.abs(ds[f"{m}_tp"].values) if f"{m}_tp" in ds else np.full(ocean.shape, np.nan)
+            ok = np.isfinite(a).all() and np.any(a != 0)
+            out[m].append([(w * a)[k].sum() / w[k].sum() / ((w * a).sum() / w.sum()) if ok else np.nan for k in masks])
+    return {m: np.array(v) for m, v in out.items()}
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--tag", required=True)
     p.add_argument("--methods", nargs="+", default=["lrp_z", "lrp_a2b1", "deep_taylor", "input_x_gradient"])
     a = p.parse_args()
     from configs import paths
-    from src.analysis.occlusion import REGIONS as BOXES
+    import netCDF4 as nc
+    from src.analysis.occlusion import REGIONS as BOXES, region_mask
     from src.plotting import xai_compare as plot, style as st
 
     d = paths.RESULTS_DIR / "xai_compare" / a.tag
@@ -73,12 +90,33 @@ def main():
     methods = [m for m in a.methods if m in maps_]
     cnns = sorted(rows)
     share = {m: np.array([rows[c].get(m, [np.nan] * len(area)) for c in cnns]) for m in methods}
+    with nc.Dataset(paths.LANDMASK_FILE) as g:
+        ocean = np.array(g["landmask"][:]) != 1
+    cells = np.array([(ocean & region_mask(lat, lon, r)).sum() / ocean.sum() for r in area])       # share of ocean grid cells in each region
+    rel = {m: share[m] / cells for m in methods}
+    masks = [region_mask(lat, lon, r) for r in area]
+    by_area = regional_means(files, methods, masks, ocean, np.cos(np.deg2rad(lat))[:, None] * np.ones((1, len(lon))))     # weighted by cell area
+    by_cell = regional_means(files, methods, masks, ocean, np.ones(ocean.shape))                                       # check of the table above
     occ = np.array([rows[c].get(OCC, [np.nan] * len(area)) for c in cnns])
 
     lines = [f"# Attribution methods and occlusion, all CNNs of `{a.tag}`\n",
              f"{len(files)} map files, {len(cnns)} CNNs in xai_summary.md.\n",
-             "Median over CNNs (lowest to highest). Share = share of absolute relevance inside the region.\n",
-             "| | CNNs used | " + " | ".join(f"{r} (area {area[r]:.2f})" for r in area) + " |", "|---|---|" + "---|" * len(area)]
+             "Median over CNNs (lowest to highest).\n",
+             "Share of ocean grid cells in each region: " + ", ".join(f"{r} {c:.3f}" for r, c in zip(area, cells))
+             + ". Share of ocean area: " + ", ".join(f"{r} {area[r]:.2f}" for r in area) + ".\n",
+             "## Mean absolute relevance per ocean grid cell in the region, relative to all ocean grid cells (1 = the same)\n",
+             "| | CNNs used | " + " | ".join(area) + " |", "|---|---|" + "---|" * len(area)]
+    for m in methods:
+        v = rel[m]; n = int(np.isfinite(v).all(axis=1).sum())
+        lines.append(f"| {m} | {n} | " + " | ".join(f"{np.nanmedian(v[:, j]):.2f} ({np.nanmin(v[:, j]):.2f} to {np.nanmax(v[:, j]):.2f})" for j in range(len(area))) + " |")
+    for title, tab in (("Same, weighted by the area of each grid cell (from the saved maps, which are capped at their 99th percentile)", by_area),
+                       ("Check: per grid cell again, from the saved maps (should be close to the first table)", by_cell)):
+        lines += [f"\n## {title}\n", "| | " + " | ".join(area) + " |", "|---|" + "---|" * len(area)]
+        for m in methods:
+            v = tab[m]
+            lines.append(f"| {m} | " + " | ".join(f"{np.nanmedian(v[:, j]):.2f} ({np.nanmin(v[:, j]):.2f} to {np.nanmax(v[:, j]):.2f})" for j in range(len(area))) + " |")
+    lines += ["\n## Share of absolute relevance inside the region (summed over grid cells), and occlusion\n",
+              "| | CNNs used | " + " | ".join(area) + " |", "|---|---|" + "---|" * len(area)]
     for m in methods:
         v = share[m]; n = int(np.isfinite(v).all(axis=1).sum())
         lines.append(f"| {m} | {n} | " + " | ".join(f"{np.nanmedian(v[:, j]):.2f} ({np.nanmin(v[:, j]):.2f} to {np.nanmax(v[:, j]):.2f})" for j in range(len(area))) + " |")
@@ -96,7 +134,7 @@ def main():
     (d / "xai_all_cnns_summary.md").write_text(md); print(md)
 
     st.paper_rc()
-    plot.plot_xai_compare_all(maps_, n_used, share, occ, area, {r: BOXES[r] for r in area}, lat, lon,
+    plot.plot_xai_compare_all(maps_, n_used, rel, occ, list(area), {r: BOXES[r] for r in area}, lat, lon,
                               paths.FIGURES_DIR / "diagnostics" / f"xai_compare_all_cnns_{a.tag}.png", n_total=len(cnns))
 
 

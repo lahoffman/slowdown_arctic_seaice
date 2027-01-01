@@ -46,6 +46,16 @@ def _r2(y, yhat):
     return 1.0 - np.sum((y - yhat) ** 2) / np.sum((y - y.mean()) ** 2)
 
 
+def _variance_explained(y, X, beta_x, y_mean, x_mean):
+    """Variance explained by the inputs in ``X``, as in Hoffman, Mazloff et al. (2025), Eq. 2.
+
+    The prediction uses the fitted coefficients of these inputs only (all others set to zero):
+    1 - sum((y - yhat)^2) / sum(y^2), with y and X taken relative to their training means.
+    """
+    yc = y - y_mean
+    return 1.0 - np.sum((yc - (X - x_mean) @ beta_x) ** 2) / np.sum(yc ** 2)
+
+
 def residual_skill(trend_anom: np.ndarray, sie_anom: np.ndarray, idx_onset: Dict[str, np.ndarray],
                    idx_conc: Dict[str, np.ndarray], years: np.ndarray, n_splits: int = 9,
                    extra_state: Optional[Dict[str, np.ndarray]] = None) -> xr.Dataset:
@@ -59,6 +69,8 @@ def residual_skill(trend_anom: np.ndarray, sie_anom: np.ndarray, idx_onset: Dict
     r2_stage1 = np.full(n_splits, np.nan)
     r2_resid = np.full((2, len(sets), n_splits), np.nan)          # timing, set, split
     r2_full = np.full((2, len(sets), n_splits), np.nan)           # trend ~ SIE + set
+    ve_sie = np.full((2, len(sets), n_splits), np.nan)            # variance explained by SIE in trend ~ SIE + set
+    ve_idx = np.full((2, len(sets), n_splits), np.nan)            # variance explained by the index set in the same regression
     fields = {"trend": trend_anom, "sie_anom": sie_anom, **extra_state,
               **{f"{k}_onset": v for k, v in idx_onset.items()},
               **{f"{k}_conc": v for k, v in idx_conc.items()}}
@@ -77,13 +89,18 @@ def residual_skill(trend_anom: np.ndarray, sie_anom: np.ndarray, idx_onset: Dict
                 ok_tr, ok_te = np.isfinite(X_tr).all(1), np.isfinite(X_te).all(1)
                 _, p_te, _ = _ols(X_tr[ok_tr], res_tr[ok_tr], X_te[ok_te])
                 r2_resid[i, j, k] = _r2(res_te[ok_te], p_te)
-                _, f_te, _ = _ols(np.column_stack([s_tr[ok_tr], X_tr[ok_tr]]), y_tr[ok_tr],
-                                  np.column_stack([s_te[ok_te], X_te[ok_te]]))
+                _, f_te, beta = _ols(np.column_stack([s_tr[ok_tr], X_tr[ok_tr]]), y_tr[ok_tr],
+                                     np.column_stack([s_te[ok_te], X_te[ok_te]]))
                 r2_full[i, j, k] = _r2(y_te[ok_te], f_te)
+                ns, ym = s_tr.shape[1], y_tr[ok_tr].mean()
+                ve_sie[i, j, k] = _variance_explained(y_te[ok_te], s_te[ok_te], beta[1:1 + ns], ym, s_tr[ok_tr].mean(0))
+                ve_idx[i, j, k] = _variance_explained(y_te[ok_te], X_te[ok_te], beta[1 + ns:], ym, X_tr[ok_tr].mean(0))
     return xr.Dataset(
         {"r2_sie": ("split", r2_stage1),
          "r2_residual": (("timing", "set", "split"), r2_resid),
-         "r2_sie_plus": (("timing", "set", "split"), r2_full)},
+         "r2_sie_plus": (("timing", "set", "split"), r2_full),
+         "ve_sie": (("timing", "set", "split"), ve_sie),
+         "ve_index": (("timing", "set", "split"), ve_idx)},
         coords={"timing": ["onset", "conc"], "set": sets, "split": np.arange(n_splits)},
         attrs={"state": " + ".join(["sie_anom"] + list(extra_state))},
     )
